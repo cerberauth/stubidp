@@ -62,6 +62,8 @@ export interface ProviderOptions {
   requireSignedRequestObject?: boolean
   clientJwks?: Configuration['jwks']
   clientJwksUri?: string
+  /** Authorization details types accepted for Rich Authorization Requests (RFC 9396). Enables RAR when non-empty. */
+  rarTypes?: string[]
   accessTokenTtl?: number
   idTokenTtl?: number
   refreshTokenTtl?: number
@@ -176,6 +178,8 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
 
   const interactionPath = (options.interactionPath ?? '/interaction').replace(/\/$/, '')
 
+  const rarTypes = options.rarTypes ?? []
+
   const enableJwtIntrospection = options.enableJwtIntrospection ?? false
   const enableJwtUserinfo = options.enableJwtUserinfo ?? false
   const enableCimd = options.enableCimd ?? false
@@ -239,6 +243,7 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
       id_token_signed_response_alg: signingAlg,
       response_types: ['code'],
       token_endpoint_auth_method: 'client_secret_basic',
+      ...(rarTypes.length > 0 ? { authorization_details_types: rarTypes } : {}),
     },
     // opt-in: keep requested claims in the ID token instead of splitting them
     // off to the UserInfo endpoint, so clients get email/profile without a /me call
@@ -310,8 +315,9 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
             rotateRegistrationAccessToken: false,
           }
         : { enabled: false },
+      // RAR requires resource indicators, so the resource defaults to the issuer for opaque tokens too
       resourceIndicators:
-        accessTokenFormat === 'jwt'
+        accessTokenFormat === 'jwt' || rarTypes.length > 0
           ? {
               enabled: true,
               defaultResource: () => issuer,
@@ -319,8 +325,9 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
               getResourceServerInfo: async (_ctx, resourceIndicator) => ({
                 scope: resolvedScopes.join(' '),
                 audience: resourceIndicator,
-                accessTokenFormat: 'jwt' as const,
-                jwt: { sign: { alg: signingAlg } },
+                ...(accessTokenFormat === 'jwt'
+                  ? { accessTokenFormat: 'jwt' as const, jwt: { sign: { alg: signingAlg } } }
+                  : {}),
               }),
             }
           : { enabled: false },
@@ -345,6 +352,14 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
       requestObjects: {
         enabled: enableJar,
         requireSignedRequestObject,
+      },
+      richAuthorizationRequests: {
+        enabled: rarTypes.length > 0,
+        // a stub accepts any well-formed detail of the configured types
+        types: Object.fromEntries(rarTypes.map((type) => [type, { validate() {} }])),
+        authorizationDetailsForGrantSource: (ctx) => ctx.oidc.grant?.rar,
+        authorizationDetailsForAccessToken: (_ctx, _token, source) => source?.rar,
+        authorizationDetailsForIntrospection: (_ctx, token) => token.rar,
       },
       clientIdMetadataDocument: enableCimd
         ? {

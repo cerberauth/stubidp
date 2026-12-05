@@ -121,6 +121,7 @@ All CLI flags can be set via environment variables instead:
 | `STUBIDP_ENABLE_JWT_USERINFO`               | `false`                           | Enable JWT UserInfo responses (OIDC Core 5.3.2)                                                                      |
 | `STUBIDP_USERINFO_SIGNED_RESPONSE_ALG`      | -                                 | Signing algorithm (e.g. `RS256`) for JWT UserInfo responses on the static client                                     |
 | `STUBIDP_ENABLE_JAR`                        | `false`                           | Enable JWT-Secured Authorization Request (JAR, RFC 9101)                                                             |
+| `STUBIDP_RAR_TYPES`                         | -                                 | Comma-separated authorization details types accepted for Rich Authorization Requests (RFC 9396)                      |
 | `STUBIDP_REQUEST_OBJECT_SIGNING_ALG`        | -                                 | Signing algorithm (e.g. `RS256`, `HS256`) for Request Objects on the static client                                   |
 | `STUBIDP_REQUIRE_SIGNED_REQUEST_OBJECT`     | `false`                           | Require authorization requests to use signed Request Objects                                                         |
 | `STUBIDP_CLIENT_JWKS`                       | -                                 | Inline JWKS JSON document for the static client public keys                                                          |
@@ -252,6 +253,18 @@ npx @cerberauth/stubidp \
 
 Dynamically registered clients can instead set `userinfo_signed_response_alg` themselves as part of their registration
 metadata. Clients without it keep getting the plain JSON body.
+
+## Rich Authorization Requests (RAR)
+
+StubIdP supports [RFC 9396](https://www.rfc-editor.org/rfc/rfc9396) — clients can send fine-grained `authorization_details` on `/auth`. Pass the accepted types with `--rar-types` to enable it:
+
+```bash
+npx @cerberauth/stubidp \
+  --rar-types payment_initiation,account_information \
+  --redirect-uri http://localhost:3000/callback
+```
+
+The details are shown on the consent page, stored in the grant, and returned as `authorization_details` from the token and introspection endpoints. Details of any other type are rejected with `invalid_authorization_details`. The resource defaults to the issuer when the request has no `resource` parameter.
 
 ## JWT-Secured Authorization Requests (JAR)
 

@@ -41,6 +41,7 @@ export interface Env {
   STUBIDP_REQUIRE_SIGNED_REQUEST_OBJECT?: string
   STUBIDP_CLIENT_JWKS?: string
   STUBIDP_CLIENT_JWKS_URI?: string
+  STUBIDP_RAR_TYPES?: string
 }
 
 // Cached Express app per isolate, rebuilt whenever any STUBIDP_* binding changes
