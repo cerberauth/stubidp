@@ -1,6 +1,6 @@
 import type { Configuration, SigningAlgorithmWithNone } from 'oidc-provider'
 
-import type { DefaultUser } from './provider.js'
+import type { DefaultUser, EncryptionAlg } from './provider.js'
 import type { AppOptions } from './server.js'
 
 /** A set of `STUBIDP_*` settings: process.env, Worker bindings, or CLI flags mapped to their variable names. */
@@ -109,6 +109,11 @@ export function resolveConfig(env: ConfigEnv): AppOptions {
     enableJwtUserinfo: bool(env, 'STUBIDP_ENABLE_JWT_USERINFO'),
     userinfoSignedResponseAlg: str(env, 'STUBIDP_USERINFO_SIGNED_RESPONSE_ALG') as SigningAlgorithmWithNone | undefined,
     enableJar: bool(env, 'STUBIDP_ENABLE_JAR'),
+    enableJwe: bool(env, 'STUBIDP_ENABLE_JWE'),
+    idTokenEncryptedResponseAlg: str(env, 'STUBIDP_ID_TOKEN_ENCRYPTED_RESPONSE_ALG') as EncryptionAlg | undefined,
+    userinfoEncryptedResponseAlg: str(env, 'STUBIDP_USERINFO_ENCRYPTED_RESPONSE_ALG') as EncryptionAlg | undefined,
+    introspectionEncryptedResponseAlg: str(env, 'STUBIDP_INTROSPECTION_ENCRYPTED_RESPONSE_ALG') as
+      EncryptionAlg | undefined,
     requestObjectSigningAlg: str(env, 'STUBIDP_REQUEST_OBJECT_SIGNING_ALG') as SigningAlgorithmWithNone | undefined,
     requireSignedRequestObject: bool(env, 'STUBIDP_REQUIRE_SIGNED_REQUEST_OBJECT'),
     clientJwks: json<NonNullable<Configuration['jwks']>>(env, 'STUBIDP_CLIENT_JWKS', 'a valid JWKS JSON document'),

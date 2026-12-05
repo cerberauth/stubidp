@@ -226,6 +226,34 @@ const parser = yargs(hideBin(process.argv))
       description:
         'Signing algorithm used for JWT UserInfo responses on the static client (e.g. RS256). Requires --enable-jwt-userinfo [env: STUBIDP_USERINFO_SIGNED_RESPONSE_ALG]',
     },
+    'enable-jwe': {
+      type: 'boolean',
+      demandOption: false,
+      env: 'STUBIDP_ENABLE_JWE',
+      description:
+        'Enable JWE encryption (RFC 7516) — ID Token, UserInfo and introspection responses are encrypted for clients with a registered encryption key. Implied by the --*-encrypted-response-alg options [env: STUBIDP_ENABLE_JWE]',
+    },
+    'id-token-encrypted-response-alg': {
+      type: 'string',
+      demandOption: false,
+      env: 'STUBIDP_ID_TOKEN_ENCRYPTED_RESPONSE_ALG',
+      description:
+        'Key management algorithm (e.g. RSA-OAEP, ECDH-ES) used to encrypt ID Tokens for the static client. Needs --client-jwks or --client-jwks-uri with an encryption key [env: STUBIDP_ID_TOKEN_ENCRYPTED_RESPONSE_ALG]',
+    },
+    'userinfo-encrypted-response-alg': {
+      type: 'string',
+      demandOption: false,
+      env: 'STUBIDP_USERINFO_ENCRYPTED_RESPONSE_ALG',
+      description:
+        'Key management algorithm used to encrypt UserInfo responses for the static client. Requires --enable-jwt-userinfo [env: STUBIDP_USERINFO_ENCRYPTED_RESPONSE_ALG]',
+    },
+    'introspection-encrypted-response-alg': {
+      type: 'string',
+      demandOption: false,
+      env: 'STUBIDP_INTROSPECTION_ENCRYPTED_RESPONSE_ALG',
+      description:
+        'Key management algorithm used to encrypt introspection responses for the static client. Requires --enable-jwt-introspection [env: STUBIDP_INTROSPECTION_ENCRYPTED_RESPONSE_ALG]',
+    },
     'enable-jar': {
       type: 'boolean',
       demandOption: false,
