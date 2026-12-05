@@ -3,7 +3,13 @@ import { generateKeyPair, exportJWK } from 'jose'
 import { isEmail, isPhone } from './hint.js'
 import { isTelemetryEnabled } from './telemetry-settings.js'
 import { logoutPage, logoutSuccessPage } from './views/index.js'
-import { Provider, Configuration, SigningAlgorithmWithNone, AsymmetricSigningAlgorithm } from 'oidc-provider'
+import {
+  Provider,
+  Configuration,
+  ClientMetadata,
+  SigningAlgorithmWithNone,
+  AsymmetricSigningAlgorithm,
+} from 'oidc-provider'
 import type { DatabaseInstance } from './db/db.js'
 import logger, { withRequestId } from './logger.js'
 
@@ -30,6 +36,8 @@ export interface DefaultUser {
   updated_at?: number
   [key: string]: unknown
 }
+
+export type EncryptionAlg = NonNullable<ClientMetadata['id_token_encrypted_response_alg']>
 
 export interface ProviderOptions {
   enableRegistration?: boolean
@@ -58,6 +66,11 @@ export interface ProviderOptions {
   enableJwtUserinfo?: boolean
   userinfoSignedResponseAlg?: SigningAlgorithmWithNone
   enableJar?: boolean
+  /** Allow encrypted (JWE) ID Token, UserInfo and introspection responses for clients that register a key. */
+  enableJwe?: boolean
+  idTokenEncryptedResponseAlg?: EncryptionAlg
+  userinfoEncryptedResponseAlg?: EncryptionAlg
+  introspectionEncryptedResponseAlg?: EncryptionAlg
   requestObjectSigningAlg?: SigningAlgorithmWithNone
   requireSignedRequestObject?: boolean
   clientJwks?: Configuration['jwks']
@@ -138,6 +151,11 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
     clientJwksUri,
   } = options
   const requireSignedRequestObject = options.requireSignedRequestObject ?? false
+  const { idTokenEncryptedResponseAlg, userinfoEncryptedResponseAlg, introspectionEncryptedResponseAlg } = options
+  // choosing an encryption algorithm implies JWE
+  const enableJwe =
+    options.enableJwe ??
+    (!!idTokenEncryptedResponseAlg || !!userinfoEncryptedResponseAlg || !!introspectionEncryptedResponseAlg)
 
   // setting a request object algorithm or requiring signed request objects implies JAR
   const enableJar = options.enableJar ?? (!!requestObjectSigningAlg || requireSignedRequestObject)
@@ -161,6 +179,11 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
               ? { introspection_signed_response_alg: introspectionSignedResponseAlg }
               : {}),
             ...(userinfoSignedResponseAlg ? { userinfo_signed_response_alg: userinfoSignedResponseAlg } : {}),
+            ...(idTokenEncryptedResponseAlg ? { id_token_encrypted_response_alg: idTokenEncryptedResponseAlg } : {}),
+            ...(userinfoEncryptedResponseAlg ? { userinfo_encrypted_response_alg: userinfoEncryptedResponseAlg } : {}),
+            ...(introspectionEncryptedResponseAlg
+              ? { introspection_encrypted_response_alg: introspectionEncryptedResponseAlg }
+              : {}),
             ...(requestObjectSigningAlg ? { request_object_signing_alg: requestObjectSigningAlg } : {}),
             ...(requireSignedRequestObject ? { require_signed_request_object: true } : {}),
             ...(clientJwks ? { jwks: clientJwks } : {}),
@@ -339,6 +362,7 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
       jwtIntrospection: {
         enabled: enableJwtIntrospection,
       },
+      encryption: { enabled: enableJwe },
       jwtUserinfo: {
         enabled: enableJwtUserinfo,
       },
