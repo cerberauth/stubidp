@@ -226,6 +226,13 @@ const parser = yargs(hideBin(process.argv))
       description:
         'Signing algorithm used for JWT UserInfo responses on the static client (e.g. RS256). Requires --enable-jwt-userinfo [env: STUBIDP_USERINFO_SIGNED_RESPONSE_ALG]',
     },
+    'enable-jarm': {
+      type: 'boolean',
+      demandOption: false,
+      env: 'STUBIDP_ENABLE_JARM',
+      description:
+        'Enable JWT Secured Authorization Response Mode (JARM) — accepts response_mode=jwt, query.jwt, fragment.jwt and form_post.jwt on /auth [env: STUBIDP_ENABLE_JARM]',
+    },
     'enable-jar': {
       type: 'boolean',
       demandOption: false,
