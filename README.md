@@ -122,6 +122,7 @@ All CLI flags can be set via environment variables instead:
 | `STUBIDP_USERINFO_SIGNED_RESPONSE_ALG`      | -                                 | Signing algorithm (e.g. `RS256`) for JWT UserInfo responses on the static client                                     |
 | `STUBIDP_ENABLE_JAR`                        | `false`                           | Enable JWT-Secured Authorization Request (JAR, RFC 9101)                                                             |
 | `STUBIDP_RAR_TYPES`                         | -                                 | Comma-separated authorization details types accepted for Rich Authorization Requests (RFC 9396)                      |
+| `STUBIDP_ENABLE_JARM`                       | `false`                           | Enable JWT Secured Authorization Response Mode (JARM)                                                                |
 | `STUBIDP_REQUEST_OBJECT_SIGNING_ALG`        | -                                 | Signing algorithm (e.g. `RS256`, `HS256`) for Request Objects on the static client                                   |
 | `STUBIDP_REQUIRE_SIGNED_REQUEST_OBJECT`     | `false`                           | Require authorization requests to use signed Request Objects                                                         |
 | `STUBIDP_CLIENT_JWKS`                       | -                                 | Inline JWKS JSON document for the static client public keys                                                          |
@@ -265,6 +266,18 @@ npx @cerberauth/stubidp \
 ```
 
 The details are shown on the consent page, stored in the grant, and returned as `authorization_details` from the token and introspection endpoints. Details of any other type are rejected with `invalid_authorization_details`. The resource defaults to the issuer when the request has no `resource` parameter.
+
+## JWT Secured Authorization Response Mode (JARM)
+
+StubIdP supports [JARM](https://openid.net/specs/oauth-v2-jarm.html) — the authorization response can be returned as a signed JWT. Pass `--enable-jarm` to accept the `jwt`, `query.jwt`, `fragment.jwt` and `form_post.jwt` response modes on `/auth`:
+
+```bash
+npx @cerberauth/stubidp \
+  --enable-jarm \
+  --redirect-uri http://localhost:3000/callback
+```
+
+The response parameters (`code`, `state`, `iss`, …) are then carried in a single signed `response` parameter. The JWT is signed with the server key unless a dynamically registered client sets `authorization_signed_response_alg`.
 
 ## JWT-Secured Authorization Requests (JAR)
 

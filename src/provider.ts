@@ -58,6 +58,8 @@ export interface ProviderOptions {
   enableJwtUserinfo?: boolean
   userinfoSignedResponseAlg?: SigningAlgorithmWithNone
   enableJar?: boolean
+  /** JWT Secured Authorization Response Mode (JARM): accept the `jwt`, `query.jwt`, `fragment.jwt` and `form_post.jwt` response modes. */
+  enableJarm?: boolean
   requestObjectSigningAlg?: SigningAlgorithmWithNone
   requireSignedRequestObject?: boolean
   clientJwks?: Configuration['jwks']
@@ -140,6 +142,7 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
     clientJwksUri,
   } = options
   const requireSignedRequestObject = options.requireSignedRequestObject ?? false
+  const enableJarm = options.enableJarm ?? false
 
   // setting a request object algorithm or requiring signed request objects implies JAR
   const enableJar = options.enableJar ?? (!!requestObjectSigningAlg || requireSignedRequestObject)
@@ -244,6 +247,7 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
       response_types: ['code'],
       token_endpoint_auth_method: 'client_secret_basic',
       ...(rarTypes.length > 0 ? { authorization_details_types: rarTypes } : {}),
+      ...(enableJarm ? { authorization_signed_response_alg: signingAlg } : {}),
     },
     // opt-in: keep requested claims in the ID token instead of splitting them
     // off to the UserInfo endpoint, so clients get email/profile without a /me call
@@ -349,6 +353,7 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
       jwtUserinfo: {
         enabled: enableJwtUserinfo,
       },
+      jwtResponseModes: { enabled: enableJarm },
       requestObjects: {
         enabled: enableJar,
         requireSignedRequestObject,
