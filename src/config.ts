@@ -109,6 +109,7 @@ export function resolveConfig(env: ConfigEnv): AppOptions {
     enableJwtUserinfo: bool(env, 'STUBIDP_ENABLE_JWT_USERINFO'),
     userinfoSignedResponseAlg: str(env, 'STUBIDP_USERINFO_SIGNED_RESPONSE_ALG') as SigningAlgorithmWithNone | undefined,
     enableJar: bool(env, 'STUBIDP_ENABLE_JAR'),
+    enableJarm: bool(env, 'STUBIDP_ENABLE_JARM'),
     requestObjectSigningAlg: str(env, 'STUBIDP_REQUEST_OBJECT_SIGNING_ALG') as SigningAlgorithmWithNone | undefined,
     requireSignedRequestObject: bool(env, 'STUBIDP_REQUIRE_SIGNED_REQUEST_OBJECT'),
     clientJwks: json<NonNullable<Configuration['jwks']>>(env, 'STUBIDP_CLIENT_JWKS', 'a valid JWKS JSON document'),
