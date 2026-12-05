@@ -9,6 +9,8 @@ export interface ConsentPageOptions extends PageOptions {
   claims?: string[]
   /** Scopes requested per resource server, keyed by resource indicator. */
   resourceScopes?: Record<string, string[]>
+  /** Rich Authorization Request details (RFC 9396) the client is asking for. */
+  authorizationDetails?: Record<string, unknown>[]
   basePath?: string
 }
 
@@ -38,13 +40,41 @@ function section(title: string, values: string[], subtitle?: string): string {
           </div>`
 }
 
+function authorizationDetailsSection(details: Record<string, unknown>[]): string {
+  if (details.length === 0) return ''
+  return `
+          <div class="bg-surface-container-low border border-border rounded-xl px-5 py-4 mb-6">
+            <p class="text-xs text-muted-fg font-semibold uppercase tracking-wider mb-3">Authorization details</p>
+            <ul class="space-y-2">
+              ${details
+                .map(
+                  (detail) => `<li class="text-sm text-on-surface-variant">
+                <code class="text-primary text-xs font-semibold">${escapeHtml(String(detail.type))}</code>
+                <pre class="text-xs bg-muted rounded p-2 mt-1 overflow-x-auto">${escapeHtml(JSON.stringify(detail, null, 2))}</pre>
+              </li>`,
+                )
+                .join('')}
+            </ul>
+          </div>`
+}
+
 export function consentPage(opts: ConsentPageOptions): string {
-  const { uid, clientId, scopes, claims = [], resourceScopes = {}, basePath = '/interaction', telemetry } = opts
+  const {
+    uid,
+    clientId,
+    scopes,
+    claims = [],
+    resourceScopes = {},
+    authorizationDetails = [],
+    basePath = '/interaction',
+    telemetry,
+  } = opts
 
   const sections = [
     section('Requested permissions', scopes),
     section('Requested claims', claims),
     ...Object.entries(resourceScopes).map(([resource, values]) => section('Resource access', values, resource)),
+    authorizationDetailsSection(authorizationDetails),
   ].join('')
 
   return layout(

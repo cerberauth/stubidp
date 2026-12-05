@@ -113,6 +113,7 @@ export function resolveConfig(env: ConfigEnv): AppOptions {
     requireSignedRequestObject: bool(env, 'STUBIDP_REQUIRE_SIGNED_REQUEST_OBJECT'),
     clientJwks: json<NonNullable<Configuration['jwks']>>(env, 'STUBIDP_CLIENT_JWKS', 'a valid JWKS JSON document'),
     clientJwksUri: str(env, 'STUBIDP_CLIENT_JWKS_URI'),
+    rarTypes: list(env, 'STUBIDP_RAR_TYPES'),
     trustProxy: bool(env, 'STUBIDP_TRUST_PROXY'),
     httpsRedirect: bool(env, 'STUBIDP_HTTPS_REDIRECT'),
     securityHeaders: bool(env, 'STUBIDP_SECURITY_HEADERS'),

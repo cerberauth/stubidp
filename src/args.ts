@@ -226,6 +226,13 @@ const parser = yargs(hideBin(process.argv))
       description:
         'Signing algorithm used for JWT UserInfo responses on the static client (e.g. RS256). Requires --enable-jwt-userinfo [env: STUBIDP_USERINFO_SIGNED_RESPONSE_ALG]',
     },
+    'rar-types': {
+      type: 'string',
+      demandOption: false,
+      env: 'STUBIDP_RAR_TYPES',
+      description:
+        'Comma-separated authorization details types accepted for Rich Authorization Requests (RFC 9396), e.g. payment_initiation,account_information. Setting it enables RAR [env: STUBIDP_RAR_TYPES]',
+    },
     'enable-jar': {
       type: 'boolean',
       demandOption: false,
