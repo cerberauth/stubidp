@@ -233,6 +233,13 @@ const parser = yargs(hideBin(process.argv))
       description:
         'Comma-separated authorization details types accepted for Rich Authorization Requests (RFC 9396), e.g. payment_initiation,account_information. Setting it enables RAR [env: STUBIDP_RAR_TYPES]',
     },
+    'enable-jarm': {
+      type: 'boolean',
+      demandOption: false,
+      env: 'STUBIDP_ENABLE_JARM',
+      description:
+        'Enable JWT Secured Authorization Response Mode (JARM) — accepts response_mode=jwt, query.jwt, fragment.jwt and form_post.jwt on /auth [env: STUBIDP_ENABLE_JARM]',
+    },
     'enable-jar': {
       type: 'boolean',
       demandOption: false,
