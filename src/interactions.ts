@@ -13,6 +13,37 @@ export interface InteractionRouterOptions {
   telemetry?: boolean
 }
 
+/** Finds or creates the grant of the interaction and adds everything the prompt reports as missing. */
+async function grantMissing(provider: Provider, details: Interaction): Promise<string> {
+  const { params, grantId, session } = details
+  const { missingOIDCScope, missingOIDCClaims, missingResourceScopes } = details.prompt.details
+
+  let grant: Grant | undefined
+  if (grantId) {
+    grant = await provider.Grant.find(grantId)
+  }
+  if (!grant) {
+    grant = new provider.Grant({
+      accountId: session?.accountId,
+      clientId: params.client_id as string,
+    })
+  }
+
+  if (missingOIDCScope) {
+    grant.addOIDCScope((missingOIDCScope as string[]).join(' '))
+  }
+  if (missingOIDCClaims) {
+    grant.addOIDCClaims(missingOIDCClaims as string[])
+  }
+  if (missingResourceScopes) {
+    for (const [indicator, scopes] of Object.entries(missingResourceScopes)) {
+      grant.addResourceScope(indicator, (scopes as string[]).join(' '))
+    }
+  }
+
+  return grant.save()
+}
+
 async function autoCompleteInteraction(
   provider: Provider,
   defaultUser: DefaultUser | undefined,
@@ -21,7 +52,7 @@ async function autoCompleteInteraction(
   next: NextFunction,
 ) {
   const details: Interaction = await provider.interactionDetails(req, res)
-  const { prompt, params, grantId } = details
+  const { prompt, params } = details
 
   if (prompt.name === 'login') {
     let accountId: string
@@ -60,34 +91,7 @@ async function autoCompleteInteraction(
   }
 
   if (prompt.name === 'consent') {
-    const Grant = provider.Grant
-    const session = details.session
-
-    let grant: Grant | undefined
-    if (grantId) {
-      grant = await Grant.find(grantId)
-    }
-    if (!grant) {
-      grant = new Grant({
-        accountId: session?.accountId,
-        clientId: params.client_id as string,
-      })
-    }
-
-    const { missingOIDCScope, missingOIDCClaims, missingResourceScopes } = prompt.details
-    if (missingOIDCScope) {
-      grant.addOIDCScope((missingOIDCScope as string[]).join(' '))
-    }
-    if (missingOIDCClaims) {
-      grant.addOIDCClaims(missingOIDCClaims as string[])
-    }
-    if (missingResourceScopes) {
-      for (const [indicator, scopes] of Object.entries(missingResourceScopes)) {
-        grant.addResourceScope(indicator, (scopes as string[]).join(' '))
-      }
-    }
-
-    const savedGrantId = await grant.save()
+    const savedGrantId = await grantMissing(provider, details)
     await provider.interactionFinished(
       req,
       res,
@@ -180,39 +184,7 @@ export function createInteractionRouter(provider: Provider, options: Interaction
     try {
       await withSpan('interaction.confirm', { uid: req.params.uid }, async () => {
         const details: Interaction = await provider.interactionDetails(req, res)
-        const {
-          prompt: { details: promptDetails },
-          params,
-          grantId,
-        } = details
-
-        const Grant = provider.Grant
-        const session = details.session
-
-        let grant: Grant | undefined
-        if (grantId) {
-          grant = await Grant.find(grantId)
-        }
-        if (!grant) {
-          grant = new Grant({
-            accountId: session?.accountId,
-            clientId: params.client_id as string,
-          })
-        }
-
-        if (promptDetails.missingOIDCScope) {
-          grant.addOIDCScope((promptDetails.missingOIDCScope as string[]).join(' '))
-        }
-        if (promptDetails.missingOIDCClaims) {
-          grant.addOIDCClaims(promptDetails.missingOIDCClaims as string[])
-        }
-        if (promptDetails.missingResourceScopes) {
-          for (const [indicator, scopes] of Object.entries(promptDetails.missingResourceScopes)) {
-            grant.addResourceScope(indicator, (scopes as string[]).join(' '))
-          }
-        }
-
-        const savedGrantId = await grant.save()
+        const savedGrantId = await grantMissing(provider, details)
         await provider.interactionFinished(
           req,
           res,
