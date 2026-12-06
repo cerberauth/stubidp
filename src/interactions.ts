@@ -16,7 +16,7 @@ export interface InteractionRouterOptions {
 /** Finds or creates the grant of the interaction and adds everything the prompt reports as missing. */
 async function grantMissing(provider: Provider, details: Interaction): Promise<string> {
   const { params, grantId, session } = details
-  const { missingOIDCScope, missingOIDCClaims, missingResourceScopes } = details.prompt.details
+  const { missingOIDCScope, missingOIDCClaims, missingResourceScopes, rar } = details.prompt.details
 
   let grant: Grant | undefined
   if (grantId) {
@@ -38,6 +38,12 @@ async function grantMissing(provider: Provider, details: Interaction): Promise<s
   if (missingResourceScopes) {
     for (const [indicator, scopes] of Object.entries(missingResourceScopes)) {
       grant.addResourceScope(indicator, (scopes as string[]).join(' '))
+    }
+  }
+
+  if (Array.isArray(rar)) {
+    for (const detail of rar) {
+      grant.addRar(detail)
     }
   }
 
@@ -149,6 +155,7 @@ export function createInteractionRouter(provider: Provider, options: Interaction
                 scopes: (prompt.details.missingOIDCScope as string[] | undefined) ?? [],
                 claims: (prompt.details.missingOIDCClaims as string[] | undefined) ?? [],
                 resourceScopes: (prompt.details.missingResourceScopes as Record<string, string[]> | undefined) ?? {},
+                authorizationDetails: (prompt.details.rar as Record<string, unknown>[] | undefined) ?? [],
                 basePath,
                 telemetry: options.telemetry,
               }),
