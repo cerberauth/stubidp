@@ -81,53 +81,57 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
 All CLI flags can be set via environment variables instead:
 
-| Variable                                    | Default                           | Description                                                                                                          |
-| ------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `STUBIDP_CLIENT_ID`                         | auto-generated                    | OAuth 2.0 client ID (equivalent to `--client-id`)                                                                    |
-| `STUBIDP_CLIENT_SECRET`                     | auto-generated                    | OAuth 2.0 client secret (equivalent to `--client-secret`)                                                            |
-| `STUBIDP_PUBLIC_CLIENT`                     | `false`                           | Configure as public client (no `client_secret`, `token_endpoint_auth_method=none`). For SPAs and native apps         |
-| `STUBIDP_REDIRECT_URI`                      | -                                 | Redirect URI (equivalent to `--redirect-uri`)                                                                        |
-| `STUBIDP_JWKS_FILE`                         | -                                 | Path to JWKS JSON file (equivalent to `--jwks-file`). Generate one with `stubidp-jwks`                               |
-| `STUBIDP_JWKS`                              | -                                 | Inline JWKS JSON (private keys), an alternative to `--jwks-file`. Generate with `stubidp-jwks`                       |
-| `STUBIDP_ISSUER`                            | `http://localhost:{STUBIDP_PORT}` | Issuer URL embedded in tokens                                                                                        |
-| `STUBIDP_PORT`                              | `8484`                            | HTTP server port                                                                                                     |
-| `STUBIDP_LOG_LEVEL`                         | `info`                            | Logging verbosity                                                                                                    |
-| `STUBIDP_DATABASE_DIALECT`                  | -                                 | Database type: `postgresql` or `sqlite`                                                                              |
-| `STUBIDP_DATABASE_URL`                      | -                                 | Connection string or file path                                                                                       |
-| `STUBIDP_SKIP_PROMPT`                       | `false`                           | Set to `true` to skip login/consent UI and auto-approve every interaction                                            |
-| `STUBIDP_DEFAULT_USER`                      | —                                 | JSON object of OIDC claims returned for every authenticated user                                                     |
-| `STUBIDP_RATE_LIMIT_WINDOW_MS`              | `900000`                          | Rate limit time window in milliseconds (15 min)                                                                      |
-| `STUBIDP_RATE_LIMIT_MAX`                    | `100`                             | Max requests per IP per window (equivalent to `--rate-limit-max`)                                                    |
-| `STUBIDP_RATE_LIMIT_DISABLED`               | `false`                           | Set to `true` to disable rate limiting (equivalent to `--rate-limit-disabled`)                                       |
-| `STUBIDP_ENABLE_REGISTRATION`               | `false`                           | Enable dynamic client registration RFC 7591/7592 (`POST /reg`, `GET/PUT/DELETE /reg/:id`)                            |
-| `STUBIDP_REGISTRATION_INITIAL_ACCESS_TOKEN` | —                                 | Bearer token required to call `POST /reg` (open registration when omitted)                                           |
-| `STUBIDP_TRUST_PROXY`                       | `false`                           | Trust reverse proxy headers (`X-Forwarded-*`). Enable when running behind a proxy                                    |
-| `STUBIDP_HTTPS_REDIRECT`                    | `false`                           | Redirect HTTP requests to HTTPS and set CSP `upgrade-insecure-requests`                                              |
-| `STUBIDP_SECURITY_HEADERS`                  | `false`                           | Enable security headers (CSP, HSTS, etc.) via helmet. Enable when deployed, not for local dev                        |
-| `STUBIDP_POST_LOGOUT_REDIRECT_URI`          | —                                 | Allowed post-logout redirect URI returned to the RP after logout (equivalent to `--post-logout-redirect-uri`)        |
-| `STUBIDP_BACKCHANNEL_LOGOUT_URI`            | —                                 | Back-Channel Logout URI of the static client (equivalent to `--backchannel-logout-uri`)                              |
-| `STUBIDP_ACCESS_TOKEN_FORMAT`               | `opaque`                          | Access token format: `opaque` or `jwt`. JWT access tokens carry identity claims (`sub`, `email`, etc.)               |
-| `STUBIDP_ACCESS_TOKEN_TTL`                  | `3600`                            | Access token lifetime in seconds (also applies to client credentials tokens). Useful to test expiry/refresh handling |
-| `STUBIDP_ID_TOKEN_TTL`                      | `3600`                            | ID token lifetime in seconds. Useful to test expiry/refresh handling                                                 |
-| `STUBIDP_REFRESH_TOKEN_TTL`                 | `1209600`                         | Refresh token lifetime in seconds (14 days). Useful to test expiry/refresh handling                                  |
-| `STUBIDP_SESSION_TTL`                       | `1209600`                         | Login session lifetime in seconds (14 days). Useful to test expiry/refresh handling                                  |
-| `STUBIDP_ID_TOKEN_INCLUDES_USERINFO_CLAIMS` | `false`                           | Include email/profile/etc. claims directly in the ID token instead of requiring a `/me` call                         |
-| `STUBIDP_INTERACTION_PATH`                  | `/interaction`                    | Base path for the login/consent UI (equivalent to `--interaction-path`)                                              |
-| `STUBIDP_DISABLE_TELEMETRY`                 | `false`                           | Set to `true` to disable telemetry (equivalent to `--disable-telemetry`)                                             |
-| `STUBIDP_ENABLE_CIMD`                       | `false`                           | Enable OAuth Client ID Metadata Document support (draft-02)                                                          |
-| `STUBIDP_CIMD_TRUSTED_ORIGINS`              | `https://cimd.cerberauth.com/t/`  | Comma-separated trusted origins (prefix if ending in `/`, else exact match) for `client_id` metadata documents       |
-| `STUBIDP_ENABLE_JWT_INTROSPECTION`          | `false`                           | Enable JWT Response for OAuth Token Introspection (RFC 9701)                                                         |
-| `STUBIDP_INTROSPECTION_SIGNED_RESPONSE_ALG` | -                                 | Signing algorithm (e.g. `RS256`) for JWT introspection responses on the static client                                |
-| `STUBIDP_ENABLE_JWT_USERINFO`               | `false`                           | Enable JWT UserInfo responses (OIDC Core 5.3.2)                                                                      |
-| `STUBIDP_USERINFO_SIGNED_RESPONSE_ALG`      | -                                 | Signing algorithm (e.g. `RS256`) for JWT UserInfo responses on the static client                                     |
-| `STUBIDP_ENABLE_JAR`                        | `false`                           | Enable JWT-Secured Authorization Request (JAR, RFC 9101)                                                             |
-| `STUBIDP_RAR_TYPES`                         | -                                 | Comma-separated authorization details types accepted for Rich Authorization Requests (RFC 9396)                      |
-| `STUBIDP_ENABLE_JARM`                       | `false`                           | Enable JWT Secured Authorization Response Mode (JARM)                                                                |
-| `STUBIDP_REQUEST_OBJECT_SIGNING_ALG`        | -                                 | Signing algorithm (e.g. `RS256`, `HS256`) for Request Objects on the static client                                   |
-| `STUBIDP_REQUIRE_SIGNED_REQUEST_OBJECT`     | `false`                           | Require authorization requests to use signed Request Objects                                                         |
-| `STUBIDP_CLIENT_JWKS`                       | -                                 | Inline JWKS JSON document for the static client public keys                                                          |
-| `STUBIDP_CLIENT_JWKS_FILE`                  | -                                 | Path to a JWKS JSON file for the static client public keys                                                           |
-| `STUBIDP_CLIENT_JWKS_URI`                   | -                                 | URL pointing to the JWKS document for the static client public keys                                                  |
+| Variable                                       | Default                           | Description                                                                                                          |
+| ---------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `STUBIDP_CLIENT_ID`                            | auto-generated                    | OAuth 2.0 client ID (equivalent to `--client-id`)                                                                    |
+| `STUBIDP_CLIENT_SECRET`                        | auto-generated                    | OAuth 2.0 client secret (equivalent to `--client-secret`)                                                            |
+| `STUBIDP_PUBLIC_CLIENT`                        | `false`                           | Configure as public client (no `client_secret`, `token_endpoint_auth_method=none`). For SPAs and native apps         |
+| `STUBIDP_REDIRECT_URI`                         | -                                 | Redirect URI (equivalent to `--redirect-uri`)                                                                        |
+| `STUBIDP_JWKS_FILE`                            | -                                 | Path to JWKS JSON file (equivalent to `--jwks-file`). Generate one with `stubidp-jwks`                               |
+| `STUBIDP_JWKS`                                 | -                                 | Inline JWKS JSON (private keys), an alternative to `--jwks-file`. Generate with `stubidp-jwks`                       |
+| `STUBIDP_ISSUER`                               | `http://localhost:{STUBIDP_PORT}` | Issuer URL embedded in tokens                                                                                        |
+| `STUBIDP_PORT`                                 | `8484`                            | HTTP server port                                                                                                     |
+| `STUBIDP_LOG_LEVEL`                            | `info`                            | Logging verbosity                                                                                                    |
+| `STUBIDP_DATABASE_DIALECT`                     | -                                 | Database type: `postgresql` or `sqlite`                                                                              |
+| `STUBIDP_DATABASE_URL`                         | -                                 | Connection string or file path                                                                                       |
+| `STUBIDP_SKIP_PROMPT`                          | `false`                           | Set to `true` to skip login/consent UI and auto-approve every interaction                                            |
+| `STUBIDP_DEFAULT_USER`                         | —                                 | JSON object of OIDC claims returned for every authenticated user                                                     |
+| `STUBIDP_RATE_LIMIT_WINDOW_MS`                 | `900000`                          | Rate limit time window in milliseconds (15 min)                                                                      |
+| `STUBIDP_RATE_LIMIT_MAX`                       | `100`                             | Max requests per IP per window (equivalent to `--rate-limit-max`)                                                    |
+| `STUBIDP_RATE_LIMIT_DISABLED`                  | `false`                           | Set to `true` to disable rate limiting (equivalent to `--rate-limit-disabled`)                                       |
+| `STUBIDP_ENABLE_REGISTRATION`                  | `false`                           | Enable dynamic client registration RFC 7591/7592 (`POST /reg`, `GET/PUT/DELETE /reg/:id`)                            |
+| `STUBIDP_REGISTRATION_INITIAL_ACCESS_TOKEN`    | —                                 | Bearer token required to call `POST /reg` (open registration when omitted)                                           |
+| `STUBIDP_TRUST_PROXY`                          | `false`                           | Trust reverse proxy headers (`X-Forwarded-*`). Enable when running behind a proxy                                    |
+| `STUBIDP_HTTPS_REDIRECT`                       | `false`                           | Redirect HTTP requests to HTTPS and set CSP `upgrade-insecure-requests`                                              |
+| `STUBIDP_SECURITY_HEADERS`                     | `false`                           | Enable security headers (CSP, HSTS, etc.) via helmet. Enable when deployed, not for local dev                        |
+| `STUBIDP_POST_LOGOUT_REDIRECT_URI`             | —                                 | Allowed post-logout redirect URI returned to the RP after logout (equivalent to `--post-logout-redirect-uri`)        |
+| `STUBIDP_BACKCHANNEL_LOGOUT_URI`               | —                                 | Back-Channel Logout URI of the static client (equivalent to `--backchannel-logout-uri`)                              |
+| `STUBIDP_ACCESS_TOKEN_FORMAT`                  | `opaque`                          | Access token format: `opaque` or `jwt`. JWT access tokens carry identity claims (`sub`, `email`, etc.)               |
+| `STUBIDP_ACCESS_TOKEN_TTL`                     | `3600`                            | Access token lifetime in seconds (also applies to client credentials tokens). Useful to test expiry/refresh handling |
+| `STUBIDP_ID_TOKEN_TTL`                         | `3600`                            | ID token lifetime in seconds. Useful to test expiry/refresh handling                                                 |
+| `STUBIDP_REFRESH_TOKEN_TTL`                    | `1209600`                         | Refresh token lifetime in seconds (14 days). Useful to test expiry/refresh handling                                  |
+| `STUBIDP_SESSION_TTL`                          | `1209600`                         | Login session lifetime in seconds (14 days). Useful to test expiry/refresh handling                                  |
+| `STUBIDP_ID_TOKEN_INCLUDES_USERINFO_CLAIMS`    | `false`                           | Include email/profile/etc. claims directly in the ID token instead of requiring a `/me` call                         |
+| `STUBIDP_INTERACTION_PATH`                     | `/interaction`                    | Base path for the login/consent UI (equivalent to `--interaction-path`)                                              |
+| `STUBIDP_DISABLE_TELEMETRY`                    | `false`                           | Set to `true` to disable telemetry (equivalent to `--disable-telemetry`)                                             |
+| `STUBIDP_ENABLE_CIMD`                          | `false`                           | Enable OAuth Client ID Metadata Document support (draft-02)                                                          |
+| `STUBIDP_CIMD_TRUSTED_ORIGINS`                 | `https://cimd.cerberauth.com/t/`  | Comma-separated trusted origins (prefix if ending in `/`, else exact match) for `client_id` metadata documents       |
+| `STUBIDP_ENABLE_JWT_INTROSPECTION`             | `false`                           | Enable JWT Response for OAuth Token Introspection (RFC 9701)                                                         |
+| `STUBIDP_INTROSPECTION_SIGNED_RESPONSE_ALG`    | -                                 | Signing algorithm (e.g. `RS256`) for JWT introspection responses on the static client                                |
+| `STUBIDP_ENABLE_JWT_USERINFO`                  | `false`                           | Enable JWT UserInfo responses (OIDC Core 5.3.2)                                                                      |
+| `STUBIDP_USERINFO_SIGNED_RESPONSE_ALG`         | -                                 | Signing algorithm (e.g. `RS256`) for JWT UserInfo responses on the static client                                     |
+| `STUBIDP_ENABLE_JAR`                           | `false`                           | Enable JWT-Secured Authorization Request (JAR, RFC 9101)                                                             |
+| `STUBIDP_RAR_TYPES`                            | -                                 | Comma-separated authorization details types accepted for Rich Authorization Requests (RFC 9396)                      |
+| `STUBIDP_ENABLE_JARM`                          | `false`                           | Enable JWT Secured Authorization Response Mode (JARM)                                                                |
+| `STUBIDP_ENABLE_JWE`                           | `false`                           | Enable JWE encryption (RFC 7516) for ID Token, UserInfo and introspection responses                                  |
+| `STUBIDP_ID_TOKEN_ENCRYPTED_RESPONSE_ALG`      | -                                 | Algorithm (e.g. `RSA-OAEP`) used to encrypt ID Tokens for the static client                                          |
+| `STUBIDP_USERINFO_ENCRYPTED_RESPONSE_ALG`      | -                                 | Algorithm used to encrypt UserInfo responses for the static client                                                   |
+| `STUBIDP_INTROSPECTION_ENCRYPTED_RESPONSE_ALG` | -                                 | Algorithm used to encrypt introspection responses for the static client                                              |
+| `STUBIDP_REQUEST_OBJECT_SIGNING_ALG`           | -                                 | Signing algorithm (e.g. `RS256`, `HS256`) for Request Objects on the static client                                   |
+| `STUBIDP_REQUIRE_SIGNED_REQUEST_OBJECT`        | `false`                           | Require authorization requests to use signed Request Objects                                                         |
+| `STUBIDP_CLIENT_JWKS`                          | -                                 | Inline JWKS JSON document for the static client public keys                                                          |
+| `STUBIDP_CLIENT_JWKS_FILE`                     | -                                 | Path to a JWKS JSON file for the static client public keys                                                           |
+| `STUBIDP_CLIENT_JWKS_URI`                      | -                                 | URL pointing to the JWKS document for the static client public keys                                                  |
 
 ### Telemetry
 
@@ -278,6 +282,21 @@ npx @cerberauth/stubidp \
 ```
 
 The response parameters (`code`, `state`, `iss`, …) are then carried in a single signed `response` parameter. The JWT is signed with the server key unless a dynamically registered client sets `authorization_signed_response_alg`.
+
+## JWE Encryption
+
+StubIdP can encrypt ID Tokens, UserInfo and introspection responses ([RFC 7516](https://www.rfc-editor.org/rfc/rfc7516)). The responses are signed first, then encrypted with a public key of the client, so the client must have an encryption key (`use: enc`) in its JWKS.
+
+For the static client, pass the key with `--client-jwks` (or `--client-jwks-uri`) and choose the algorithm:
+
+```bash
+npx @cerberauth/stubidp \
+  --client-jwks "$(cat client-public-jwks.json)" \
+  --id-token-encrypted-response-alg RSA-OAEP \
+  --redirect-uri http://localhost:3000/callback
+```
+
+The content encryption algorithm defaults to `A128CBC-HS256`. Encrypted UserInfo and introspection responses additionally require JWT UserInfo / JWT introspection to be enabled (`--enable-jwt-userinfo`, `--enable-jwt-introspection`). Dynamically registered clients set `id_token_encrypted_response_alg`, `id_token_encrypted_response_enc` and the other `*_encrypted_response_*` metadata themselves; pass `--enable-jwe` to allow it.
 
 ## JWT-Secured Authorization Requests (JAR)
 
