@@ -7,7 +7,15 @@ import { argvToEnv, resolveConfig } from '../build/config.js'
 import { createApp } from '../build/server.js'
 import { getPreset } from '../build/presets.js'
 import { initNodeTelemetry, shutdownNodeTelemetry } from '../build/telemetry.js'
-import { ErrorCategory, countSetOptions, startUsageAnalytics, stopUsageAnalytics } from '../build/usage-analytics.js'
+import {
+  ErrorCategory,
+  countSetOptions,
+  reportServiceSettings,
+  startUsageAnalytics,
+  stopUsageAnalytics,
+  usageProvider,
+  usageRequests,
+} from '../build/usage-analytics.js'
 import pkg from '../package.json' with { type: 'json' }
 
 process.env.STUBIDP_SERVE_STATIC ??= '../public'
@@ -113,7 +121,7 @@ if (!redirectUri && !enableRegistration) {
   )
 }
 
-const app = await createApp({
+const appOptions = {
   ...config,
   issuer,
   clientId: redirectUri ? clientId : undefined,
@@ -121,7 +129,13 @@ const app = await createApp({
   redirectUri,
   grantTypes: preset?.grantTypes,
   enableRegistration,
+}
+const app = await createApp({
+  ...appOptions,
+  onRequest: usageRequests(config.interactionPath),
+  onProvider: usageProvider,
 })
+reportServiceSettings(appOptions, preset?.name)
 
 app.listen(port, () => {
   const rows = [
