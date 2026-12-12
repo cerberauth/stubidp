@@ -1,5 +1,5 @@
 import { trace, SpanStatusCode } from '@opentelemetry/api'
-import express, { Express, Request, Response, NextFunction } from 'express'
+import express, { Express, Request, RequestHandler, Response, NextFunction } from 'express'
 import { rateLimit } from 'express-rate-limit'
 import type { Provider } from 'oidc-provider'
 import helmet from 'helmet'
@@ -72,6 +72,8 @@ export interface RateLimitOptions {
 }
 
 export interface AppOptions extends ProviderOptions {
+  onRequest?: RequestHandler
+  onProvider?: (provider: Provider) => void
   rateLimit?: RateLimitOptions
   skipPrompt?: boolean
   trustProxy?: boolean
@@ -83,9 +85,13 @@ export async function createApp(options: AppOptions): Promise<Express> {
   const app: Express = express()
   app.use(requestContext())
   app.use(accessLog())
+  if (options.onRequest) {
+    app.use(options.onRequest)
+  }
 
   const telemetry = isTelemetryEnabled(options.disableTelemetry)
   const oidc: Provider = await createProvider(options)
+  options.onProvider?.(oidc)
   const discoveryPath = '/.well-known/openid-configuration'
   const jwksPath = oidc.pathFor('jwks', { mountPath: '' })
 
