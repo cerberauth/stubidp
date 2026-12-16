@@ -125,6 +125,9 @@ All CLI flags can be set via environment variables instead:
 | `STUBIDP_ENABLE_JARM`                          | `false`                           | Enable JWT Secured Authorization Response Mode (JARM)                                                                |
 | `STUBIDP_ENABLE_WEB_MESSAGE`                   | `false`                           | Enable OAuth 2.0 Web Message Response Mode (`response_mode=web_message`)                                             |
 | `STUBIDP_ENABLE_RP_METADATA_CHOICES`           | `false`                           | Enable OIDC Relying Party Metadata Choices 1.0 for registering clients                                               |
+| `STUBIDP_ENABLE_MTLS`                          | `false`                           | Enable Mutual TLS client authentication and certificate-bound access tokens (RFC 8705)                               |
+| `STUBIDP_MTLS_CERT_HEADER`                     | `x-ssl-client-cert`               | Header carrying the client certificate forwarded by the TLS-terminating proxy                                        |
+| `STUBIDP_MTLS_BOUND_ACCESS_TOKENS`             | `false`                           | Bind the access tokens of the static client to its client certificate (implies `STUBIDP_ENABLE_MTLS`)                |
 | `STUBIDP_ENABLE_JWE`                           | `false`                           | Enable JWE encryption (RFC 7516) for ID Token, UserInfo and introspection responses                                  |
 | `STUBIDP_ID_TOKEN_ENCRYPTED_RESPONSE_ALG`      | -                                 | Algorithm (e.g. `RSA-OAEP`) used to encrypt ID Tokens for the static client                                          |
 | `STUBIDP_USERINFO_ENCRYPTED_RESPONSE_ALG`      | -                                 | Algorithm used to encrypt UserInfo responses for the static client                                                   |
@@ -330,6 +333,20 @@ key.alg = 'RS256'
 
 const app = await createApp({ jwks: { keys: [key] } })
 ```
+
+## Mutual TLS (RFC 8705)
+
+StubIdP supports [OAuth 2.0 Mutual TLS](https://www.rfc-editor.org/rfc/rfc8705) — the `tls_client_auth` and `self_signed_tls_client_auth` client authentication methods, and access tokens bound to the client certificate (`cnf` → `x5t#S256`). StubIdP does not terminate TLS itself: put a reverse proxy in front that requests the client certificate and forwards it in a header (`x-ssl-client-cert` by default, `--mtls-cert-header` to change it). The proxy is the one verifying the certificate chain, and the header must not be settable by clients.
+
+```bash
+npx @cerberauth/stubidp \
+  --enable-mtls \
+  --enable-registration
+```
+
+With nginx, `proxy_set_header X-SSL-Client-Cert $ssl_client_escaped_cert;` is enough. URL-encoded PEM, PEM with folded newlines and base64 DER are all understood.
+
+Clients register with `token_endpoint_auth_method` set to `tls_client_auth` (plus one of `tls_client_auth_subject_dn`, `tls_client_auth_san_dns`, `tls_client_auth_san_uri`, `tls_client_auth_san_ip` or `tls_client_auth_san_email`) or `self_signed_tls_client_auth` (with the certificate in the `x5c` of a `jwks` key), and with `tls_client_certificate_bound_access_tokens: true` to get bound access tokens. For the static client, `--mtls-bound-access-tokens` binds its access tokens to the certificate presented at the token endpoint.
 
 ## JWE Encryption
 

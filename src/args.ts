@@ -254,6 +254,27 @@ const parser = yargs(hideBin(process.argv))
       description:
         'Enable OIDC Relying Party Metadata Choices 1.0 — registering clients can list several acceptable values (*_supported) per metadata [env: STUBIDP_ENABLE_RP_METADATA_CHOICES]',
     },
+    'enable-mtls': {
+      type: 'boolean',
+      demandOption: false,
+      env: 'STUBIDP_ENABLE_MTLS',
+      description:
+        'Enable Mutual TLS client authentication and certificate-bound access tokens (RFC 8705); a proxy verifies the client certificate and forwards it in a header [env: STUBIDP_ENABLE_MTLS]',
+    },
+    'mtls-cert-header': {
+      type: 'string',
+      demandOption: false,
+      env: 'STUBIDP_MTLS_CERT_HEADER',
+      description:
+        'Header carrying the client certificate forwarded by the TLS-terminating proxy (default: x-ssl-client-cert). Requires --enable-mtls [env: STUBIDP_MTLS_CERT_HEADER]',
+    },
+    'mtls-bound-access-tokens': {
+      type: 'boolean',
+      demandOption: false,
+      env: 'STUBIDP_MTLS_BOUND_ACCESS_TOKENS',
+      description:
+        'Bind the access tokens of the static client to its client certificate (RFC 8705 section 3). Implies --enable-mtls [env: STUBIDP_MTLS_BOUND_ACCESS_TOKENS]',
+    },
     'enable-jwe': {
       type: 'boolean',
       demandOption: false,

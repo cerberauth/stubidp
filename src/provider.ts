@@ -1,6 +1,7 @@
 import { trace, SpanStatusCode } from '@opentelemetry/api'
 import { generateKeyPair, exportJWK } from 'jose'
 import { isEmail, isPhone } from './hint.js'
+import { DEFAULT_MTLS_CERT_HEADER, certificateSubjectMatches, parseClientCertificate } from './mtls.js'
 import { isTelemetryEnabled } from './telemetry-settings.js'
 import { logoutPage, logoutSuccessPage } from './views/index.js'
 import {
@@ -74,6 +75,15 @@ export interface ProviderOptions {
   enableWebMessage?: boolean
   /** Relying Party Metadata Choices 1.0: let registering clients list several acceptable values (`*_supported`) per metadata. */
   enableRpMetadataChoices?: boolean
+  /**
+   * Mutual TLS client authentication and certificate-bound access tokens (RFC 8705). StubIdP does not terminate
+   * TLS: a proxy in front verifies the client certificate and forwards it in `mtlsCertHeader`.
+   */
+  enableMtls?: boolean
+  /** Header carrying the client certificate forwarded by the TLS-terminating proxy. Defaults to `x-ssl-client-cert`. */
+  mtlsCertHeader?: string
+  /** Bind the access tokens of the static client to its client certificate. Implies `enableMtls`. */
+  mtlsBoundAccessTokens?: boolean
   /** Allow encrypted (JWE) ID Token, UserInfo and introspection responses for clients that register a key. */
   enableJwe?: boolean
   idTokenEncryptedResponseAlg?: EncryptionAlg
@@ -166,6 +176,9 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
   const enableJarm = options.enableJarm ?? false
   const enableWebMessage = options.enableWebMessage ?? false
   const enableRpMetadataChoices = options.enableRpMetadataChoices ?? false
+  const mtlsBoundAccessTokens = options.mtlsBoundAccessTokens ?? false
+  const enableMtls = options.enableMtls ?? mtlsBoundAccessTokens
+  const mtlsCertHeader = options.mtlsCertHeader ?? DEFAULT_MTLS_CERT_HEADER
   const { idTokenEncryptedResponseAlg, userinfoEncryptedResponseAlg, introspectionEncryptedResponseAlg } = options
   // choosing an encryption algorithm implies JWE
   const enableJwe =
@@ -189,6 +202,7 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
               ? { backchannel_logout_uri: options.backchannelLogoutUri, backchannel_logout_session_required: true }
               : {}),
             response_types: ['code'] as ['code'],
+            ...(mtlsBoundAccessTokens ? { tls_client_certificate_bound_access_tokens: true } : {}),
             grant_types: grantTypes,
             ...(introspectionSignedResponseAlg
               ? { introspection_signed_response_alg: introspectionSignedResponseAlg }
@@ -269,6 +283,20 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
     )
 
   const configuration: Configuration = {
+    // oidc-provider only accepts the mutual TLS methods when they are listed next to its defaults
+    ...(enableMtls
+      ? {
+          clientAuthMethods: [
+            'none',
+            'client_secret_basic',
+            'client_secret_jwt',
+            'client_secret_post',
+            'private_key_jwt',
+            'tls_client_auth',
+            'self_signed_tls_client_auth',
+          ] as NonNullable<Configuration['clientAuthMethods']>,
+        }
+      : {}),
     fetch: trustedFetch,
     scopes: resolvedScopes,
     claims: resolvedClaims,
@@ -391,6 +419,21 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
       webMessageResponseMode: enableWebMessage ? { enabled: true, ack: 'individual-draft-01' } : { enabled: false },
       rpMetadataChoices: { enabled: enableRpMetadataChoices },
       externalSigningSupport: enableExternalSigning ? { enabled: true, ack: 'experimental-01' } : { enabled: false },
+      mTLS: enableMtls
+        ? {
+            enabled: true,
+            tlsClientAuth: true,
+            selfSignedTlsClientAuth: true,
+            certificateBoundAccessTokens: true,
+            getCertificate: (ctx) => parseClientCertificate(ctx.get(mtlsCertHeader)),
+            // the proxy in front of StubIdP is the one verifying the certificate chain
+            certificateAuthorized: () => true,
+            certificateSubjectMatches: (ctx, property, expected) => {
+              const cert = parseClientCertificate(ctx.get(mtlsCertHeader))
+              return cert !== undefined && certificateSubjectMatches(cert, property, expected)
+            },
+          }
+        : { enabled: false },
       requestObjects: {
         enabled: enableJar,
         requireSignedRequestObject,
