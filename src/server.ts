@@ -131,6 +131,8 @@ export async function createApp(options: AppOptions): Promise<Express> {
           useDefaults: false,
           directives,
         },
+        // a popup response page must keep its cross-origin `window.opener` to postMessage the response back
+        crossOriginOpenerPolicy: options.enableWebMessage ? false : undefined,
       }),
     )
   }

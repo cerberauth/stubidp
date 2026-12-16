@@ -110,6 +110,7 @@ export function resolveConfig(env: ConfigEnv): AppOptions {
     userinfoSignedResponseAlg: str(env, 'STUBIDP_USERINFO_SIGNED_RESPONSE_ALG') as SigningAlgorithmWithNone | undefined,
     enableJar: bool(env, 'STUBIDP_ENABLE_JAR'),
     enableJarm: bool(env, 'STUBIDP_ENABLE_JARM'),
+    enableWebMessage: bool(env, 'STUBIDP_ENABLE_WEB_MESSAGE'),
     enableJwe: bool(env, 'STUBIDP_ENABLE_JWE'),
     idTokenEncryptedResponseAlg: str(env, 'STUBIDP_ID_TOKEN_ENCRYPTED_RESPONSE_ALG') as EncryptionAlg | undefined,
     userinfoEncryptedResponseAlg: str(env, 'STUBIDP_USERINFO_ENCRYPTED_RESPONSE_ALG') as EncryptionAlg | undefined,
