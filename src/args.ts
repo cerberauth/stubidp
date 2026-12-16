@@ -240,6 +240,13 @@ const parser = yargs(hideBin(process.argv))
       description:
         'Enable JWT Secured Authorization Response Mode (JARM) — accepts response_mode=jwt, query.jwt, fragment.jwt and form_post.jwt on /auth [env: STUBIDP_ENABLE_JARM]',
     },
+    'enable-web-message': {
+      type: 'boolean',
+      demandOption: false,
+      env: 'STUBIDP_ENABLE_WEB_MESSAGE',
+      description:
+        'Enable OAuth 2.0 Web Message Response Mode — accepts response_mode=web_message on /auth [env: STUBIDP_ENABLE_WEB_MESSAGE]',
+    },
     'enable-jwe': {
       type: 'boolean',
       demandOption: false,

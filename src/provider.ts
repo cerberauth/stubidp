@@ -68,6 +68,8 @@ export interface ProviderOptions {
   enableJar?: boolean
   /** JWT Secured Authorization Response Mode (JARM): accept the `jwt`, `query.jwt`, `fragment.jwt` and `form_post.jwt` response modes. */
   enableJarm?: boolean
+  /** OAuth 2.0 Web Message Response Mode (draft-sakimura-oauth-wmrm-01): accept the `web_message` response mode. */
+  enableWebMessage?: boolean
   /** Allow encrypted (JWE) ID Token, UserInfo and introspection responses for clients that register a key. */
   enableJwe?: boolean
   idTokenEncryptedResponseAlg?: EncryptionAlg
@@ -156,6 +158,7 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
   } = options
   const requireSignedRequestObject = options.requireSignedRequestObject ?? false
   const enableJarm = options.enableJarm ?? false
+  const enableWebMessage = options.enableWebMessage ?? false
   const { idTokenEncryptedResponseAlg, userinfoEncryptedResponseAlg, introspectionEncryptedResponseAlg } = options
   // choosing an encryption algorithm implies JWE
   const enableJwe =
@@ -378,6 +381,7 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
         enabled: enableJwtUserinfo,
       },
       jwtResponseModes: { enabled: enableJarm },
+      webMessageResponseMode: enableWebMessage ? { enabled: true, ack: 'individual-draft-01' } : { enabled: false },
       requestObjects: {
         enabled: enableJar,
         requireSignedRequestObject,
