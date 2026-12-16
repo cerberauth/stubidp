@@ -54,6 +54,33 @@ describe('DrizzleAdapter (real SQLite driver)', () => {
     expect(await refreshTokens.find('rt-1')).toBeUndefined()
   })
 
+  it('round-trips a PushedAuthorizationRequest and marks it consumed', async () => {
+    const adapter = new DrizzleAdapter(db, 'PushedAuthorizationRequest')
+    await adapter.upsert('par-1', { params: { client_id: 'client-1' } }, 60)
+    await adapter.consume('par-1')
+
+    expect(await adapter.find('par-1')).toMatchObject({
+      params: { client_id: 'client-1' },
+      consumed: expect.any(Number),
+    })
+  })
+
+  it('remembers a ReplayDetection entry until it expires', async () => {
+    const adapter = new DrizzleAdapter(db, 'ReplayDetection')
+    await adapter.upsert('proof-1', { jti: 'proof-1' }, 60)
+
+    expect(await adapter.find('proof-1')).toEqual({ jti: 'proof-1' })
+    expect(await adapter.find('proof-2')).toBeUndefined()
+  })
+
+  it('revokes a PreAuthorizedCode with the grant it belongs to', async () => {
+    const adapter = new DrizzleAdapter(db, 'PreAuthorizedCode')
+    await adapter.upsert('code-1', { grantId: 'grant-1', txCode: '1234' }, 600)
+    await adapter.revokeByGrantId('grant-1')
+
+    expect(await adapter.find('code-1')).toBeUndefined()
+  })
+
   it('round-trips a Client by clientId and reassembles its metadata', async () => {
     const adapter = new DrizzleAdapter(db, 'Client')
     await adapter.upsert(

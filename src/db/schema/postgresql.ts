@@ -159,3 +159,37 @@ export const grants = pgTable(
     index('grants_expires_at_idx').on(t.expiresAt),
   ],
 )
+
+export const pushedAuthorizationRequests = pgTable(
+  'pushed_authorization_requests',
+  {
+    id: text('id').primaryKey(),
+    expiresAt: integer('expires_at'),
+    payload: jsonb('payload').$type<Record<string, unknown>>(),
+  },
+  (t) => [index('pushed_authorization_requests_expires_at_idx').on(t.expiresAt)],
+)
+
+export const replayDetections = pgTable(
+  'replay_detections',
+  {
+    id: text('id').primaryKey(),
+    expiresAt: integer('expires_at'),
+    payload: jsonb('payload').$type<Record<string, unknown>>(),
+  },
+  (t) => [index('replay_detections_expires_at_idx').on(t.expiresAt)],
+)
+
+export const preAuthorizedCodes = pgTable(
+  'pre_authorized_codes',
+  {
+    id: text('id').primaryKey(),
+    grantId: text('grant_id'),
+    expiresAt: integer('expires_at'),
+    payload: jsonb('payload').$type<Record<string, unknown>>(),
+  },
+  (t) => [
+    index('pre_authorized_codes_grant_id_idx').on(t.grantId),
+    index('pre_authorized_codes_expires_at_idx').on(t.expiresAt),
+  ],
+)
