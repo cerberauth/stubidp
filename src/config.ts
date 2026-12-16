@@ -115,6 +115,8 @@ export function resolveConfig(env: ConfigEnv): AppOptions {
     enableMtls: bool(env, 'STUBIDP_ENABLE_MTLS'),
     mtlsCertHeader: str(env, 'STUBIDP_MTLS_CERT_HEADER'),
     mtlsBoundAccessTokens: bool(env, 'STUBIDP_MTLS_BOUND_ACCESS_TOKENS'),
+    enableCiba: bool(env, 'STUBIDP_ENABLE_CIBA'),
+    cibaApprovalDelay: num(env, 'STUBIDP_CIBA_APPROVAL_DELAY'),
     enableJwe: bool(env, 'STUBIDP_ENABLE_JWE'),
     idTokenEncryptedResponseAlg: str(env, 'STUBIDP_ID_TOKEN_ENCRYPTED_RESPONSE_ALG') as EncryptionAlg | undefined,
     userinfoEncryptedResponseAlg: str(env, 'STUBIDP_USERINFO_ENCRYPTED_RESPONSE_ALG') as EncryptionAlg | undefined,

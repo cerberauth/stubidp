@@ -13,6 +13,7 @@ import {
   ExternalSigningKey,
 } from 'oidc-provider'
 import type { DatabaseInstance } from './db/db.js'
+import { CIBA_GRANT_TYPE, cibaConfiguration } from './ciba.js'
 import logger, { withRequestId } from './logger.js'
 
 export interface DefaultUser {
@@ -84,6 +85,13 @@ export interface ProviderOptions {
   mtlsCertHeader?: string
   /** Bind the access tokens of the static client to its client certificate. Implies `enableMtls`. */
   mtlsBoundAccessTokens?: boolean
+  /**
+   * Client Initiated Backchannel Authentication (OIDC CIBA, poll mode). `login_hint` names the user and the
+   * authentication device approves the request on its own. Adds the CIBA grant type to the static client.
+   */
+  enableCiba?: boolean
+  /** Seconds the stub authentication device waits before approving a CIBA request. Defaults to `0` (immediately). */
+  cibaApprovalDelay?: number
   /** Allow encrypted (JWE) ID Token, UserInfo and introspection responses for clients that register a key. */
   enableJwe?: boolean
   idTokenEncryptedResponseAlg?: EncryptionAlg
@@ -158,11 +166,18 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
 
   // keys held by an external signer (KMS, HSM…) need the oidc-provider feature that accepts them
   const enableExternalSigning = jwks.keys.some((key) => key instanceof ExternalSigningKey)
+  const enableCiba = options.enableCiba ?? false
+  const cibaApprovalDelay = options.cibaApprovalDelay ?? 0
+  if (!Number.isInteger(cibaApprovalDelay) || cibaApprovalDelay < 0) {
+    throw new Error(`STUBIDP_CIBA_APPROVAL_DELAY must be a non-negative integer number of seconds`)
+  }
   const grantTypes = options.grantTypes ?? [
     'authorization_code',
     'refresh_token',
     'client_credentials',
     'urn:ietf:params:oauth:grant-type:device_code',
+    // CIBA clients authenticate, so a public static client cannot use it
+    ...(enableCiba && options.clientSecret ? [CIBA_GRANT_TYPE] : []),
   ]
 
   const {
@@ -203,6 +218,9 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
               : {}),
             response_types: ['code'] as ['code'],
             ...(mtlsBoundAccessTokens ? { tls_client_certificate_bound_access_tokens: true } : {}),
+            ...(enableCiba && grantTypes.includes(CIBA_GRANT_TYPE)
+              ? { backchannel_token_delivery_mode: 'poll' as const }
+              : {}),
             grant_types: grantTypes,
             ...(introspectionSignedResponseAlg
               ? { introspection_signed_response_alg: introspectionSignedResponseAlg }
@@ -434,6 +452,7 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
             },
           }
         : { enabled: false },
+      ciba: enableCiba ? cibaConfiguration(() => provider, cibaApprovalDelay) : { enabled: false },
       requestObjects: {
         enabled: enableJar,
         requireSignedRequestObject,
