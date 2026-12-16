@@ -247,6 +247,13 @@ const parser = yargs(hideBin(process.argv))
       description:
         'Enable OAuth 2.0 Web Message Response Mode — accepts response_mode=web_message on /auth [env: STUBIDP_ENABLE_WEB_MESSAGE]',
     },
+    'enable-rp-metadata-choices': {
+      type: 'boolean',
+      demandOption: false,
+      env: 'STUBIDP_ENABLE_RP_METADATA_CHOICES',
+      description:
+        'Enable OIDC Relying Party Metadata Choices 1.0 — registering clients can list several acceptable values (*_supported) per metadata [env: STUBIDP_ENABLE_RP_METADATA_CHOICES]',
+    },
     'enable-jwe': {
       type: 'boolean',
       demandOption: false,

@@ -111,6 +111,7 @@ export function resolveConfig(env: ConfigEnv): AppOptions {
     enableJar: bool(env, 'STUBIDP_ENABLE_JAR'),
     enableJarm: bool(env, 'STUBIDP_ENABLE_JARM'),
     enableWebMessage: bool(env, 'STUBIDP_ENABLE_WEB_MESSAGE'),
+    enableRpMetadataChoices: bool(env, 'STUBIDP_ENABLE_RP_METADATA_CHOICES'),
     enableJwe: bool(env, 'STUBIDP_ENABLE_JWE'),
     idTokenEncryptedResponseAlg: str(env, 'STUBIDP_ID_TOKEN_ENCRYPTED_RESPONSE_ALG') as EncryptionAlg | undefined,
     userinfoEncryptedResponseAlg: str(env, 'STUBIDP_USERINFO_ENCRYPTED_RESPONSE_ALG') as EncryptionAlg | undefined,
