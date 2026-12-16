@@ -95,6 +95,7 @@ async function fail(message) {
 const env = { ...process.env, ...argvToEnv(argv, optionNames) }
 try {
   if (argv['jwks-file']) env.STUBIDP_JWKS = await readFile(argv['jwks-file'], 'utf-8')
+  if (argv['attester-jwks-file']) env.STUBIDP_ATTESTER_JWKS = await readFile(argv['attester-jwks-file'], 'utf-8')
   if (argv['client-jwks-file']) env.STUBIDP_CLIENT_JWKS = await readFile(argv['client-jwks-file'], 'utf-8')
 } catch (err) {
   await fail(err.message)

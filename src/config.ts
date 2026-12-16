@@ -1,3 +1,4 @@
+import type { JSONWebKeySet } from 'jose'
 import type { Configuration, SigningAlgorithmWithNone } from 'oidc-provider'
 
 import { FAPI_PROFILES } from './fapi.js'
@@ -119,6 +120,8 @@ export function resolveConfig(env: ConfigEnv): AppOptions {
     enableCiba: bool(env, 'STUBIDP_ENABLE_CIBA'),
     cibaApprovalDelay: num(env, 'STUBIDP_CIBA_APPROVAL_DELAY'),
     fapiProfile: oneOf(env, 'STUBIDP_FAPI_PROFILE', FAPI_PROFILES),
+    attesterJwks: json<JSONWebKeySet>(env, 'STUBIDP_ATTESTER_JWKS', 'a valid JWKS JSON document'),
+    attesterJwksUri: str(env, 'STUBIDP_ATTESTER_JWKS_URI'),
     enableJwe: bool(env, 'STUBIDP_ENABLE_JWE'),
     idTokenEncryptedResponseAlg: str(env, 'STUBIDP_ID_TOKEN_ENCRYPTED_RESPONSE_ALG') as EncryptionAlg | undefined,
     userinfoEncryptedResponseAlg: str(env, 'STUBIDP_USERINFO_ENCRYPTED_RESPONSE_ALG') as EncryptionAlg | undefined,

@@ -297,6 +297,27 @@ const parser = yargs(hideBin(process.argv))
       description:
         'Behave as a FAPI authorization server: 1.0-final (FAPI 1.0 Advanced) or 2.0 (FAPI 2.0 Security Profile) [env: STUBIDP_FAPI_PROFILE]',
     },
+    'attester-jwks': {
+      type: 'string',
+      demandOption: false,
+      env: 'STUBIDP_ATTESTER_JWKS',
+      description:
+        'Inline JWKS JSON document with the public keys of the trusted Client Attesters. Setting it enables Attestation-Based Client Authentication [env: STUBIDP_ATTESTER_JWKS]',
+    },
+    'attester-jwks-file': {
+      type: 'string',
+      demandOption: false,
+      env: 'STUBIDP_ATTESTER_JWKS_FILE',
+      description:
+        'Path to a JWKS JSON file with the public keys of the trusted Client Attesters [env: STUBIDP_ATTESTER_JWKS_FILE]',
+    },
+    'attester-jwks-uri': {
+      type: 'string',
+      demandOption: false,
+      env: 'STUBIDP_ATTESTER_JWKS_URI',
+      description:
+        'URL of the JWKS document of the trusted Client Attesters. Setting it enables Attestation-Based Client Authentication [env: STUBIDP_ATTESTER_JWKS_URI]',
+    },
     'enable-jwe': {
       type: 'boolean',
       demandOption: false,

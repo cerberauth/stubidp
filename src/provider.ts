@@ -1,5 +1,6 @@
 import { trace, SpanStatusCode } from '@opentelemetry/api'
-import { generateKeyPair, exportJWK } from 'jose'
+import { generateKeyPair, exportJWK, type JSONWebKeySet } from 'jose'
+import { attestClientAuthConfiguration, derivedSecret } from './attestation.js'
 import { FapiProfile, fapiEnabledJWA, fapiSigningAlgs, oidcProviderProfile } from './fapi.js'
 import { isEmail, isPhone } from './hint.js'
 import { DEFAULT_MTLS_CERT_HEADER, certificateSubjectMatches, parseClientCertificate } from './mtls.js'
@@ -99,6 +100,13 @@ export interface ProviderOptions {
    * or signed request objects and JARM (1.0).
    */
   fapiProfile?: FapiProfile
+  /**
+   * Public keys of the trusted Client Attesters. Setting it (or `attesterJwksUri`) enables OAuth 2.0
+   * Attestation-Based Client Authentication (`attest_jwt_client_auth`).
+   */
+  attesterJwks?: JSONWebKeySet
+  /** URL of the JWKS document of the trusted Client Attesters. */
+  attesterJwksUri?: string
   /** Allow encrypted (JWE) ID Token, UserInfo and introspection responses for clients that register a key. */
   enableJwe?: boolean
   idTokenEncryptedResponseAlg?: EncryptionAlg
@@ -204,6 +212,8 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
   const mtlsBoundAccessTokens = options.mtlsBoundAccessTokens ?? false
   const enableMtls = options.enableMtls ?? mtlsBoundAccessTokens
   const mtlsCertHeader = options.mtlsCertHeader ?? DEFAULT_MTLS_CERT_HEADER
+  const { attesterJwks, attesterJwksUri } = options
+  const enableAttestation = !!attesterJwks || !!attesterJwksUri
   const { idTokenEncryptedResponseAlg, userinfoEncryptedResponseAlg, introspectionEncryptedResponseAlg } = options
   // choosing an encryption algorithm implies JWE
   const enableJwe =
@@ -223,7 +233,12 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
               ? {}
               : options.clientSecret
                 ? { client_secret: options.clientSecret }
-                : { token_endpoint_auth_method: 'none' as const }),
+                : // without a secret the client authenticates with its attestation, when there is one
+                  {
+                    token_endpoint_auth_method: enableAttestation
+                      ? ('attest_jwt_client_auth' as const)
+                      : ('none' as const),
+                  }),
             redirect_uris: [options.redirectUri],
             ...(options.postLogoutRedirectUri ? { post_logout_redirect_uris: [options.postLogoutRedirectUri] } : {}),
             ...(options.backchannelLogoutUri
@@ -324,8 +339,8 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
     )
 
   const configuration: Configuration = {
-    // oidc-provider only accepts the mutual TLS methods when they are listed next to its defaults
-    ...(enableMtls
+    // oidc-provider only accepts the mutual TLS and attestation methods when they are listed next to its defaults
+    ...(enableMtls || enableAttestation
       ? {
           clientAuthMethods: [
             'none',
@@ -333,8 +348,8 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
             'client_secret_jwt',
             'client_secret_post',
             'private_key_jwt',
-            'tls_client_auth',
-            'self_signed_tls_client_auth',
+            ...(enableMtls ? ['tls_client_auth', 'self_signed_tls_client_auth'] : []),
+            ...(enableAttestation ? ['attest_jwt_client_auth', 'attest_jwt_client_auth_dpop'] : []),
           ] as NonNullable<Configuration['clientAuthMethods']>,
         }
       : {}),
@@ -551,6 +566,15 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
 
       return origins.includes(origin)
     },
+  }
+
+  if (enableAttestation) {
+    // assigned apart because the typings tie the attestation feature to a DPoP nonce secret, which the combined
+    // attestation and DPoP method needs
+    Object.assign(configuration.features!, {
+      attestClientAuth: attestClientAuthConfiguration({ jwks: attesterJwks, jwksUri: attesterJwksUri }, jwks),
+      dPoP: { enabled: true, nonceSecret: derivedSecret('dpop-nonce', jwks) },
+    })
   }
 
   if (options.db) {
