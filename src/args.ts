@@ -289,6 +289,14 @@ const parser = yargs(hideBin(process.argv))
       description:
         'Seconds the stub authentication device waits before approving a CIBA request (default: 0). Requires --enable-ciba [env: STUBIDP_CIBA_APPROVAL_DELAY]',
     },
+    'fapi-profile': {
+      type: 'string',
+      choices: ['1.0-final', '2.0'],
+      demandOption: false,
+      env: 'STUBIDP_FAPI_PROFILE',
+      description:
+        'Behave as a FAPI authorization server: 1.0-final (FAPI 1.0 Advanced) or 2.0 (FAPI 2.0 Security Profile) [env: STUBIDP_FAPI_PROFILE]',
+    },
     'enable-jwe': {
       type: 'boolean',
       demandOption: false,

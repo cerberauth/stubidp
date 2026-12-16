@@ -130,6 +130,7 @@ All CLI flags can be set via environment variables instead:
 | `STUBIDP_MTLS_BOUND_ACCESS_TOKENS`             | `false`                           | Bind the access tokens of the static client to its client certificate (implies `STUBIDP_ENABLE_MTLS`)                |
 | `STUBIDP_ENABLE_CIBA`                          | `false`                           | Enable Client Initiated Backchannel Authentication (CIBA, poll mode)                                                 |
 | `STUBIDP_CIBA_APPROVAL_DELAY`                  | `0`                               | Seconds the stub authentication device waits before approving a CIBA request                                         |
+| `STUBIDP_FAPI_PROFILE`                         | -                                 | Behave as a FAPI authorization server: `1.0-final` (FAPI 1.0 Advanced) or `2.0` (FAPI 2.0 Security Profile)          |
 | `STUBIDP_ENABLE_JWE`                           | `false`                           | Enable JWE encryption (RFC 7516) for ID Token, UserInfo and introspection responses                                  |
 | `STUBIDP_ID_TOKEN_ENCRYPTED_RESPONSE_ALG`      | -                                 | Algorithm (e.g. `RSA-OAEP`) used to encrypt ID Tokens for the static client                                          |
 | `STUBIDP_USERINFO_ENCRYPTED_RESPONSE_ALG`      | -                                 | Algorithm used to encrypt UserInfo responses for the static client                                                   |
@@ -370,6 +371,22 @@ curl -u "$CLIENT_ID:$CLIENT_SECRET" http://localhost:8484/token \
 ```
 
 The static client gets the `urn:openid:params:grant-type:ciba` grant type (it must have a client secret) and the `poll` delivery mode; dynamically registered clients ask for both in their metadata. Ping and push modes are not supported.
+
+## FAPI Profiles
+
+StubIdP can behave as a [FAPI 2.0 Security Profile](https://openid.net/specs/fapi-security-profile-2_0-final.html) or [FAPI 1.0 Advanced](https://openid.net/specs/openid-financial-api-part-2-1_0-final.html) authorization server. Pass `--fapi-profile 2.0` or `--fapi-profile 1.0-final`; the static client has to be given its public keys, because FAPI clients authenticate with `private_key_jwt`:
+
+```bash
+npx @cerberauth/stubidp \
+  --fapi-profile 2.0 \
+  --client-jwks-file ./client-jwks.json \
+  --redirect-uri http://localhost:3000/callback
+```
+
+Both profiles generate a `PS256` signing key (a provided key must be `PS256`, `ES256` or `EdDSA`), only accept `private_key_jwt` client authentication and restrict the signing algorithms of ID Tokens, request objects and client assertions to `PS256`, `ES256` (and `EdDSA` for 2.0). The static client only gets the `authorization_code` and `refresh_token` grants.
+
+- **`2.0`**: pushed authorization requests and PKCE are required, and access tokens are sender-constrained with [DPoP](https://www.rfc-editor.org/rfc/rfc9449) (`dpop_bound_access_tokens`).
+- **`1.0-final`**: authorization requests must carry a signed request object, the authorization response is a JWT (`response_mode=jwt`, JARM), and `state` (or `nonce` with `openid`) is required.
 
 ## JWE Encryption
 
