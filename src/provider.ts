@@ -70,6 +70,8 @@ export interface ProviderOptions {
   enableJarm?: boolean
   /** OAuth 2.0 Web Message Response Mode (draft-sakimura-oauth-wmrm-01): accept the `web_message` response mode. */
   enableWebMessage?: boolean
+  /** Relying Party Metadata Choices 1.0: let registering clients list several acceptable values (`*_supported`) per metadata. */
+  enableRpMetadataChoices?: boolean
   /** Allow encrypted (JWE) ID Token, UserInfo and introspection responses for clients that register a key. */
   enableJwe?: boolean
   idTokenEncryptedResponseAlg?: EncryptionAlg
@@ -159,6 +161,7 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
   const requireSignedRequestObject = options.requireSignedRequestObject ?? false
   const enableJarm = options.enableJarm ?? false
   const enableWebMessage = options.enableWebMessage ?? false
+  const enableRpMetadataChoices = options.enableRpMetadataChoices ?? false
   const { idTokenEncryptedResponseAlg, userinfoEncryptedResponseAlg, introspectionEncryptedResponseAlg } = options
   // choosing an encryption algorithm implies JWE
   const enableJwe =
@@ -382,6 +385,7 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
       },
       jwtResponseModes: { enabled: enableJarm },
       webMessageResponseMode: enableWebMessage ? { enabled: true, ack: 'individual-draft-01' } : { enabled: false },
+      rpMetadataChoices: { enabled: enableRpMetadataChoices },
       requestObjects: {
         enabled: enableJar,
         requireSignedRequestObject,

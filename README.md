@@ -124,6 +124,7 @@ All CLI flags can be set via environment variables instead:
 | `STUBIDP_RAR_TYPES`                            | -                                 | Comma-separated authorization details types accepted for Rich Authorization Requests (RFC 9396)                      |
 | `STUBIDP_ENABLE_JARM`                          | `false`                           | Enable JWT Secured Authorization Response Mode (JARM)                                                                |
 | `STUBIDP_ENABLE_WEB_MESSAGE`                   | `false`                           | Enable OAuth 2.0 Web Message Response Mode (`response_mode=web_message`)                                             |
+| `STUBIDP_ENABLE_RP_METADATA_CHOICES`           | `false`                           | Enable OIDC Relying Party Metadata Choices 1.0 for registering clients                                               |
 | `STUBIDP_ENABLE_JWE`                           | `false`                           | Enable JWE encryption (RFC 7516) for ID Token, UserInfo and introspection responses                                  |
 | `STUBIDP_ID_TOKEN_ENCRYPTED_RESPONSE_ALG`      | -                                 | Algorithm (e.g. `RSA-OAEP`) used to encrypt ID Tokens for the static client                                          |
 | `STUBIDP_USERINFO_ENCRYPTED_RESPONSE_ALG`      | -                                 | Algorithm used to encrypt UserInfo responses for the static client                                                   |
@@ -295,6 +296,18 @@ npx @cerberauth/stubidp \
 ```
 
 The response page posts `{ type: 'authorization_response', response }` to the window that opened it (or its parent), targeting the origin of the request's `redirect_uri`. Relay mode is not supported. When security headers are on, the `Cross-Origin-Opener-Policy` header is dropped so the popup keeps a reference to its opener.
+
+## Relying Party Metadata Choices
+
+StubIdP supports [OpenID Connect Relying Party Metadata Choices 1.0](https://openid.net/specs/openid-connect-rp-metadata-choices-1_0-final.html) — a client registering dynamically can list several acceptable values for a metadata instead of a single one. Pass `--enable-rp-metadata-choices` together with `--enable-registration`:
+
+```bash
+npx @cerberauth/stubidp \
+  --enable-registration \
+  --enable-rp-metadata-choices
+```
+
+A client then registers `id_token_signing_alg_values_supported: ["ES256", "RS256"]` instead of `id_token_signed_response_alg`, and StubIdP picks the first value it supports (`RS256` with the default key) — registration fails with `invalid_client_metadata` when none is supported. This works for the other `*_values_supported` and `*_methods_supported` metadata of the specification whose underlying feature is enabled (JWE, JAR, JARM, …).
 
 ## JWE Encryption
 
