@@ -275,6 +275,20 @@ const parser = yargs(hideBin(process.argv))
       description:
         'Bind the access tokens of the static client to its client certificate (RFC 8705 section 3). Implies --enable-mtls [env: STUBIDP_MTLS_BOUND_ACCESS_TOKENS]',
     },
+    'enable-ciba': {
+      type: 'boolean',
+      demandOption: false,
+      env: 'STUBIDP_ENABLE_CIBA',
+      description:
+        'Enable Client Initiated Backchannel Authentication (CIBA, poll mode) — the login_hint names the user and the request is approved automatically [env: STUBIDP_ENABLE_CIBA]',
+    },
+    'ciba-approval-delay': {
+      type: 'number',
+      demandOption: false,
+      env: 'STUBIDP_CIBA_APPROVAL_DELAY',
+      description:
+        'Seconds the stub authentication device waits before approving a CIBA request (default: 0). Requires --enable-ciba [env: STUBIDP_CIBA_APPROVAL_DELAY]',
+    },
     'enable-jwe': {
       type: 'boolean',
       demandOption: false,

@@ -128,6 +128,8 @@ All CLI flags can be set via environment variables instead:
 | `STUBIDP_ENABLE_MTLS`                          | `false`                           | Enable Mutual TLS client authentication and certificate-bound access tokens (RFC 8705)                               |
 | `STUBIDP_MTLS_CERT_HEADER`                     | `x-ssl-client-cert`               | Header carrying the client certificate forwarded by the TLS-terminating proxy                                        |
 | `STUBIDP_MTLS_BOUND_ACCESS_TOKENS`             | `false`                           | Bind the access tokens of the static client to its client certificate (implies `STUBIDP_ENABLE_MTLS`)                |
+| `STUBIDP_ENABLE_CIBA`                          | `false`                           | Enable Client Initiated Backchannel Authentication (CIBA, poll mode)                                                 |
+| `STUBIDP_CIBA_APPROVAL_DELAY`                  | `0`                               | Seconds the stub authentication device waits before approving a CIBA request                                         |
 | `STUBIDP_ENABLE_JWE`                           | `false`                           | Enable JWE encryption (RFC 7516) for ID Token, UserInfo and introspection responses                                  |
 | `STUBIDP_ID_TOKEN_ENCRYPTED_RESPONSE_ALG`      | -                                 | Algorithm (e.g. `RSA-OAEP`) used to encrypt ID Tokens for the static client                                          |
 | `STUBIDP_USERINFO_ENCRYPTED_RESPONSE_ALG`      | -                                 | Algorithm used to encrypt UserInfo responses for the static client                                                   |
@@ -347,6 +349,27 @@ npx @cerberauth/stubidp \
 With nginx, `proxy_set_header X-SSL-Client-Cert $ssl_client_escaped_cert;` is enough. URL-encoded PEM, PEM with folded newlines and base64 DER are all understood.
 
 Clients register with `token_endpoint_auth_method` set to `tls_client_auth` (plus one of `tls_client_auth_subject_dn`, `tls_client_auth_san_dns`, `tls_client_auth_san_uri`, `tls_client_auth_san_ip` or `tls_client_auth_san_email`) or `self_signed_tls_client_auth` (with the certificate in the `x5c` of a `jwks` key), and with `tls_client_certificate_bound_access_tokens: true` to get bound access tokens. For the static client, `--mtls-bound-access-tokens` binds its access tokens to the certificate presented at the token endpoint.
+
+## Client Initiated Backchannel Authentication (CIBA)
+
+StubIdP supports [OpenID Connect CIBA](https://openid.net/specs/openid-client-initiated-backchannel-authentication-core-1_0.html) in poll mode — a client asks for the authentication of a user on `/backchannel`, then polls `/token` with the returned `auth_req_id` until the user has approved. Pass `--enable-ciba`:
+
+```bash
+npx @cerberauth/stubidp \
+  --enable-ciba \
+  --redirect-uri http://localhost:3000/callback
+```
+
+The `login_hint` (or `login_hint_token`) of the request is the user: there is no real authentication device, so StubIdP approves the request on its own and the next poll returns the tokens. To exercise the `authorization_pending` branch of your client, make the stub device wait with `--ciba-approval-delay 10` (seconds) — it runs on a timer, so it is meant for the Node.js server rather than the Worker.
+
+```bash
+curl -u "$CLIENT_ID:$CLIENT_SECRET" http://localhost:8484/backchannel \
+  -d scope=openid -d login_hint=jane@example.com
+curl -u "$CLIENT_ID:$CLIENT_SECRET" http://localhost:8484/token \
+  -d grant_type=urn:openid:params:grant-type:ciba -d auth_req_id=<auth_req_id>
+```
+
+The static client gets the `urn:openid:params:grant-type:ciba` grant type (it must have a client secret) and the `poll` delivery mode; dynamically registered clients ask for both in their metadata. Ping and push modes are not supported.
 
 ## JWE Encryption
 
