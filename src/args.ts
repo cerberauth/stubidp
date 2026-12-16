@@ -289,6 +289,20 @@ const parser = yargs(hideBin(process.argv))
       description:
         'Seconds the stub authentication device waits before approving a CIBA request (default: 0). Requires --enable-ciba [env: STUBIDP_CIBA_APPROVAL_DELAY]',
     },
+    'enable-openid4vci': {
+      type: 'boolean',
+      demandOption: false,
+      env: 'STUBIDP_ENABLE_OPENID4VCI',
+      description:
+        'Enable OpenID for Verifiable Credential Issuance (OpenID4VCI): issue SD-JWT VC credentials of the user to wallets [env: STUBIDP_ENABLE_OPENID4VCI]',
+    },
+    'credential-configurations': {
+      type: 'string',
+      demandOption: false,
+      env: 'STUBIDP_CREDENTIAL_CONFIGURATIONS',
+      description:
+        'JSON object of the credential configurations to offer by id, each a dc+sd-jwt configuration with a vct and the scope that requests it. Setting it enables OpenID4VCI [env: STUBIDP_CREDENTIAL_CONFIGURATIONS]',
+    },
     'enable-jwe': {
       type: 'boolean',
       demandOption: false,

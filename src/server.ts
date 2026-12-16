@@ -11,8 +11,10 @@ import type { DatabaseInstance } from './db/db.js'
 import { PLAUSIBLE_ORIGIN, isTelemetryEnabled } from './telemetry-settings.js'
 import { accessLog } from './access-log.js'
 import { livenessHandler, pingDb, readinessHandler } from './health.js'
+import { createCredentialOfferRouter } from './credential-offer.js'
 import { createInteractionRouter } from './interactions.js'
 import { createChildLogger, withRequestId } from './logger.js'
+import { resolveCredentialConfigurations } from './openid4vci.js'
 import { createProvider, ProviderOptions } from './provider.js'
 import { requestContext } from './request-context.js'
 import { errorPage, homePage } from './views/index.js'
@@ -195,6 +197,18 @@ export async function createApp(options: AppOptions): Promise<Express> {
       telemetry,
     }),
   )
+  const credentialConfigurations = resolveCredentialConfigurations(options)
+  if (credentialConfigurations) {
+    app.use(
+      '/credential-offer',
+      cacheControl(),
+      createCredentialOfferRouter(oidc, {
+        credentialConfigurations,
+        clientId: options.clientId,
+        defaultSub: options.defaultUser?.sub,
+      }),
+    )
+  }
   app.use(
     '/',
     cacheControl({
