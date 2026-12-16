@@ -309,6 +309,28 @@ npx @cerberauth/stubidp \
 
 A client then registers `id_token_signing_alg_values_supported: ["ES256", "RS256"]` instead of `id_token_signed_response_alg`, and StubIdP picks the first value it supports (`RS256` with the default key) — registration fails with `invalid_client_metadata` when none is supported. This works for the other `*_values_supported` and `*_methods_supported` metadata of the specification whose underlying feature is enabled (JWE, JAR, JARM, …).
 
+## External Signing
+
+When StubIdP is embedded as a library, the signing key does not have to live in the process. Put an `ExternalSigningKey` in `jwks.keys` instead of a private JWK and every token is signed through your own code — a KMS, an HSM or a remote signer. The public key is still published on the JWKS endpoint. External signing is switched on as soon as such a key is present.
+
+```ts
+import { createApp, ExternalSigningKey } from '@cerberauth/stubidp'
+
+class KmsKey extends ExternalSigningKey {
+  keyObject() {
+    return publicKeyObject // the public key, as a node:crypto KeyObject
+  }
+  async sign(data: Uint8Array) {
+    return await kms.sign(data) // signature of `data` for the algorithm of the key
+  }
+}
+
+const key = new KmsKey()
+key.alg = 'RS256'
+
+const app = await createApp({ jwks: { keys: [key] } })
+```
+
 ## JWE Encryption
 
 StubIdP can encrypt ID Tokens, UserInfo and introspection responses ([RFC 7516](https://www.rfc-editor.org/rfc/rfc7516)). The responses are signed first, then encrypted with a public key of the client, so the client must have an encryption key (`use: enc`) in its JWKS.

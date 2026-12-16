@@ -9,6 +9,7 @@ import {
   ClientMetadata,
   SigningAlgorithmWithNone,
   AsymmetricSigningAlgorithm,
+  ExternalSigningKey,
 } from 'oidc-provider'
 import type { DatabaseInstance } from './db/db.js'
 import logger, { withRequestId } from './logger.js'
@@ -51,6 +52,7 @@ export interface ProviderOptions {
   grantTypes?: string[]
   db?: DatabaseInstance
   issuer?: string
+  /** Signing keys. Entries can be `ExternalSigningKey` instances (KMS, HSM…), which turns external signing on. */
   jwks?: Configuration['jwks']
   scopes?: string[]
   claims?: Configuration['claims']
@@ -144,6 +146,8 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
     jwks = { keys: [{ ...privateJwk, use: 'sig', alg: 'RS256' }] }
   }
 
+  // keys held by an external signer (KMS, HSM…) need the oidc-provider feature that accepts them
+  const enableExternalSigning = jwks.keys.some((key) => key instanceof ExternalSigningKey)
   const grantTypes = options.grantTypes ?? [
     'authorization_code',
     'refresh_token',
@@ -386,6 +390,7 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
       jwtResponseModes: { enabled: enableJarm },
       webMessageResponseMode: enableWebMessage ? { enabled: true, ack: 'individual-draft-01' } : { enabled: false },
       rpMetadataChoices: { enabled: enableRpMetadataChoices },
+      externalSigningSupport: enableExternalSigning ? { enabled: true, ack: 'experimental-01' } : { enabled: false },
       requestObjects: {
         enabled: enableJar,
         requireSignedRequestObject,
