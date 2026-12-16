@@ -27,4 +27,7 @@ export const {
   interactions,
   registrationAccessTokens,
   initialAccessTokens,
+  pushedAuthorizationRequests,
+  replayDetections,
+  preAuthorizedCodes,
 } = dialect === 'sqlite' ? await import('./schema/sqlite.js') : await import('./schema/postgresql.js')

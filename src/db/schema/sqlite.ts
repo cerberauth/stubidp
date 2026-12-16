@@ -159,3 +159,37 @@ export const grants = sqliteTable(
     index('grants_expires_at_idx').on(t.expiresAt),
   ],
 )
+
+export const pushedAuthorizationRequests = sqliteTable(
+  'pushed_authorization_requests',
+  {
+    id: text('id').primaryKey(),
+    expiresAt: integer('expires_at'),
+    payload: text('payload', { mode: 'json' }).$type<Record<string, unknown>>(),
+  },
+  (t) => [index('pushed_authorization_requests_expires_at_idx').on(t.expiresAt)],
+)
+
+export const replayDetections = sqliteTable(
+  'replay_detections',
+  {
+    id: text('id').primaryKey(),
+    expiresAt: integer('expires_at'),
+    payload: text('payload', { mode: 'json' }).$type<Record<string, unknown>>(),
+  },
+  (t) => [index('replay_detections_expires_at_idx').on(t.expiresAt)],
+)
+
+export const preAuthorizedCodes = sqliteTable(
+  'pre_authorized_codes',
+  {
+    id: text('id').primaryKey(),
+    grantId: text('grant_id'),
+    expiresAt: integer('expires_at'),
+    payload: text('payload', { mode: 'json' }).$type<Record<string, unknown>>(),
+  },
+  (t) => [
+    index('pre_authorized_codes_grant_id_idx').on(t.grantId),
+    index('pre_authorized_codes_expires_at_idx').on(t.expiresAt),
+  ],
+)

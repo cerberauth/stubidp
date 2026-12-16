@@ -12,6 +12,9 @@ describe('PostgreSQL Schema', () => {
     expect(schema.deviceCodes).toBeDefined()
     expect(schema.backchannelAuthenticationRequests).toBeDefined()
     expect(schema.grants).toBeDefined()
+    expect(schema.pushedAuthorizationRequests).toBeDefined()
+    expect(schema.replayDetections).toBeDefined()
+    expect(schema.preAuthorizedCodes).toBeDefined()
   })
 })
 
@@ -27,6 +30,9 @@ describe('SQLite Schema', () => {
     expect(schema.deviceCodes).toBeDefined()
     expect(schema.backchannelAuthenticationRequests).toBeDefined()
     expect(schema.grants).toBeDefined()
+    expect(schema.pushedAuthorizationRequests).toBeDefined()
+    expect(schema.replayDetections).toBeDefined()
+    expect(schema.preAuthorizedCodes).toBeDefined()
   })
 })
 

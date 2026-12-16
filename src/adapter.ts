@@ -38,6 +38,9 @@ export type ModelName =
   | 'Interaction'
   | 'RegistrationAccessToken'
   | 'InitialAccessToken'
+  | 'PushedAuthorizationRequest'
+  | 'ReplayDetection'
+  | 'PreAuthorizedCode'
 
 /**
  * Payload type for adapter operations
@@ -88,6 +91,9 @@ const models: Record<ModelName, (typeof schema)[keyof typeof schema]> = {
   Interaction: schema.interactions,
   RegistrationAccessToken: schema.registrationAccessTokens,
   InitialAccessToken: schema.initialAccessTokens,
+  PushedAuthorizationRequest: schema.pushedAuthorizationRequests,
+  ReplayDetection: schema.replayDetections,
+  PreAuthorizedCode: schema.preAuthorizedCodes,
 }
 
 /**

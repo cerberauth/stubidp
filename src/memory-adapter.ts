@@ -11,6 +11,7 @@ const grantable = new Set([
   'DeviceCode',
   'BackchannelAuthenticationRequest',
   'ClientCredentials',
+  'PreAuthorizedCode',
 ])
 
 function grantKeyFor(id: string) {
