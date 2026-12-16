@@ -2,6 +2,14 @@ import { trace, SpanStatusCode } from '@opentelemetry/api'
 import { generateKeyPair, exportJWK } from 'jose'
 import { isEmail, isPhone } from './hint.js'
 import { DEFAULT_MTLS_CERT_HEADER, certificateSubjectMatches, parseClientCertificate } from './mtls.js'
+import {
+  PRE_AUTHORIZED_CODE_GRANT_TYPE,
+  credentialScopes,
+  isOpenid4vciEnabled,
+  openid4vciConfiguration,
+  resolveCredentialConfigurations,
+  type CredentialConfigurations,
+} from './openid4vci.js'
 import { isTelemetryEnabled } from './telemetry-settings.js'
 import { logoutPage, logoutSuccessPage } from './views/index.js'
 import {
@@ -92,6 +100,13 @@ export interface ProviderOptions {
   enableCiba?: boolean
   /** Seconds the stub authentication device waits before approving a CIBA request. Defaults to `0` (immediately). */
   cibaApprovalDelay?: number
+  /**
+   * OpenID for Verifiable Credential Issuance (OpenID4VCI): StubIdP issues SD-JWT VC credentials of the user to
+   * wallets, through the authorization code or the pre-authorized code flow. Implied by `credentialConfigurations`.
+   */
+  enableOpenid4vci?: boolean
+  /** Credential configurations the issuer offers by id, each with the `scope` that requests it. */
+  credentialConfigurations?: CredentialConfigurations
   /** Allow encrypted (JWE) ID Token, UserInfo and introspection responses for clients that register a key. */
   enableJwe?: boolean
   idTokenEncryptedResponseAlg?: EncryptionAlg
@@ -171,6 +186,7 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
   if (!Number.isInteger(cibaApprovalDelay) || cibaApprovalDelay < 0) {
     throw new Error(`STUBIDP_CIBA_APPROVAL_DELAY must be a non-negative integer number of seconds`)
   }
+  const enableOpenid4vci = isOpenid4vciEnabled(options)
   const grantTypes = options.grantTypes ?? [
     'authorization_code',
     'refresh_token',
@@ -178,6 +194,7 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
     'urn:ietf:params:oauth:grant-type:device_code',
     // CIBA clients authenticate, so a public static client cannot use it
     ...(enableCiba && options.clientSecret ? [CIBA_GRANT_TYPE] : []),
+    ...(enableOpenid4vci ? [PRE_AUTHORIZED_CODE_GRANT_TYPE] : []),
   ]
 
   const {
@@ -258,7 +275,15 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
   const refreshTokenTtl = resolveTtl('STUBIDP_REFRESH_TOKEN_TTL', options.refreshTokenTtl, DEFAULT_REFRESH_TOKEN_TTL)
   const sessionTtl = resolveTtl('STUBIDP_SESSION_TTL', options.sessionTtl, DEFAULT_SESSION_TTL)
 
-  const resolvedScopes = options.scopes ?? ['openid', 'offline_access', 'email', 'profile', 'phone', 'address']
+  const credentialConfigurations = resolveCredentialConfigurations(options)
+  const credentialScopeList = credentialConfigurations ? credentialScopes(credentialConfigurations) : []
+  // the scopes that request the credentials are scopes of the server too
+  const resolvedScopes = [
+    ...new Set([
+      ...(options.scopes ?? ['openid', 'offline_access', 'email', 'profile', 'phone', 'address']),
+      ...credentialScopeList,
+    ]),
+  ]
 
   const allDefaultClaims: Configuration['claims'] = {
     openid: ['sub'],
@@ -400,10 +425,15 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
         : { enabled: false },
       // RAR requires resource indicators, so the resource defaults to the issuer for opaque tokens too
       resourceIndicators:
-        accessTokenFormat === 'jwt' || rarTypes.length > 0
+        accessTokenFormat === 'jwt' || rarTypes.length > 0 || credentialConfigurations
           ? {
               enabled: true,
-              defaultResource: () => issuer,
+              defaultResource: (ctx) => {
+                // an access token for a credential is only good at the credential endpoint, which is its audience
+                const requested = String(ctx.oidc?.params?.scope ?? '').split(' ')
+                if (credentialScopeList.some((scope) => requested.includes(scope))) return ctx.oidc.urlFor('credential')
+                return accessTokenFormat === 'jwt' || rarTypes.length > 0 ? issuer : undefined
+              },
               useGrantedResource: () => true,
               getResourceServerInfo: async (_ctx, resourceIndicator) => ({
                 scope: resolvedScopes.join(' '),
@@ -483,6 +513,7 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
       IdToken: idTokenTtl,
       RefreshToken: refreshTokenTtl,
       Session: sessionTtl,
+      PreAuthorizedCode: 10 * 60,
       Grant: Math.max(sessionTtl, refreshTokenTtl),
       Interaction: 60 * 60,
     },
@@ -519,6 +550,13 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
 
       return origins.includes(origin)
     },
+  }
+
+  if (credentialConfigurations) {
+    // assigned apart because the typings only accept the feature as a whole, with the helpers it needs
+    Object.assign(configuration.features!, {
+      openid4vci: openid4vciConfiguration(credentialConfigurations, jwks, signingAlg),
+    })
   }
 
   if (options.db) {

@@ -1,5 +1,6 @@
 import type { Configuration, SigningAlgorithmWithNone } from 'oidc-provider'
 
+import type { CredentialConfigurations } from './openid4vci.js'
 import type { DefaultUser, EncryptionAlg } from './provider.js'
 import type { AppOptions } from './server.js'
 
@@ -117,6 +118,12 @@ export function resolveConfig(env: ConfigEnv): AppOptions {
     mtlsBoundAccessTokens: bool(env, 'STUBIDP_MTLS_BOUND_ACCESS_TOKENS'),
     enableCiba: bool(env, 'STUBIDP_ENABLE_CIBA'),
     cibaApprovalDelay: num(env, 'STUBIDP_CIBA_APPROVAL_DELAY'),
+    enableOpenid4vci: bool(env, 'STUBIDP_ENABLE_OPENID4VCI'),
+    credentialConfigurations: json<CredentialConfigurations>(
+      env,
+      'STUBIDP_CREDENTIAL_CONFIGURATIONS',
+      'a JSON object of credential configurations by id',
+    ),
     enableJwe: bool(env, 'STUBIDP_ENABLE_JWE'),
     idTokenEncryptedResponseAlg: str(env, 'STUBIDP_ID_TOKEN_ENCRYPTED_RESPONSE_ALG') as EncryptionAlg | undefined,
     userinfoEncryptedResponseAlg: str(env, 'STUBIDP_USERINFO_ENCRYPTED_RESPONSE_ALG') as EncryptionAlg | undefined,
