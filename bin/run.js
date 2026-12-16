@@ -110,7 +110,11 @@ try {
 const issuer = config.issuer ?? `http://localhost:${port}`
 const clientId =
   config.clientId ?? `${randomElement(ADJECTIVES)}-${randomElement(NOUNS)}-${randomBytes(3).toString('hex')}`
-const clientSecret = argv['public-client'] ? undefined : (config.clientSecret ?? randomBytes(32).toString('base64url'))
+// FAPI clients authenticate with private_key_jwt, not a secret
+const clientSecret =
+  argv['public-client'] || config.fapiProfile
+    ? undefined
+    : (config.clientSecret ?? randomBytes(32).toString('base64url'))
 const enableRegistration = config.enableRegistration ?? false
 const initialAccessToken = config.initialAccessToken
 const redirectUri = config.redirectUri ?? preset?.defaultRedirectUri
@@ -142,7 +146,9 @@ app.listen(port, () => {
     ...(redirectUri
       ? [
           ['Client ID', clientId],
-          ...(clientSecret ? [['Client Secret', clientSecret]] : [['Token Auth Method', 'none (public client)']]),
+          ...(clientSecret
+            ? [['Client Secret', clientSecret]]
+            : [['Token Auth Method', config.fapiProfile ? 'private_key_jwt' : 'none (public client)']]),
           ['Redirect URI', redirectUri],
         ]
       : []),

@@ -1,5 +1,6 @@
 import type { Configuration, SigningAlgorithmWithNone } from 'oidc-provider'
 
+import { FAPI_PROFILES } from './fapi.js'
 import type { DefaultUser, EncryptionAlg } from './provider.js'
 import type { AppOptions } from './server.js'
 
@@ -117,6 +118,7 @@ export function resolveConfig(env: ConfigEnv): AppOptions {
     mtlsBoundAccessTokens: bool(env, 'STUBIDP_MTLS_BOUND_ACCESS_TOKENS'),
     enableCiba: bool(env, 'STUBIDP_ENABLE_CIBA'),
     cibaApprovalDelay: num(env, 'STUBIDP_CIBA_APPROVAL_DELAY'),
+    fapiProfile: oneOf(env, 'STUBIDP_FAPI_PROFILE', FAPI_PROFILES),
     enableJwe: bool(env, 'STUBIDP_ENABLE_JWE'),
     idTokenEncryptedResponseAlg: str(env, 'STUBIDP_ID_TOKEN_ENCRYPTED_RESPONSE_ALG') as EncryptionAlg | undefined,
     userinfoEncryptedResponseAlg: str(env, 'STUBIDP_USERINFO_ENCRYPTED_RESPONSE_ALG') as EncryptionAlg | undefined,

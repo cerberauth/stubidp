@@ -1,5 +1,6 @@
 import { trace, SpanStatusCode } from '@opentelemetry/api'
 import { generateKeyPair, exportJWK } from 'jose'
+import { FapiProfile, fapiEnabledJWA, fapiSigningAlgs, oidcProviderProfile } from './fapi.js'
 import { isEmail, isPhone } from './hint.js'
 import { DEFAULT_MTLS_CERT_HEADER, certificateSubjectMatches, parseClientCertificate } from './mtls.js'
 import { isTelemetryEnabled } from './telemetry-settings.js'
@@ -92,6 +93,12 @@ export interface ProviderOptions {
   enableCiba?: boolean
   /** Seconds the stub authentication device waits before approving a CIBA request. Defaults to `0` (immediately). */
   cibaApprovalDelay?: number
+  /**
+   * Behave as a FAPI authorization server: `1.0-final` (FAPI 1.0 Advanced) or `2.0` (FAPI 2.0 Security Profile).
+   * Tokens are signed with PS256 by default, clients authenticate with `private_key_jwt` and must use PAR (2.0)
+   * or signed request objects and JARM (1.0).
+   */
+  fapiProfile?: FapiProfile
   /** Allow encrypted (JWE) ID Token, UserInfo and introspection responses for clients that register a key. */
   enableJwe?: boolean
   idTokenEncryptedResponseAlg?: EncryptionAlg
@@ -157,11 +164,13 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
   const issuer = options.issuer ?? 'http://localhost:8484'
   const telemetry = isTelemetryEnabled(options.disableTelemetry)
 
+  const fapiProfile = options.fapiProfile
   let jwks = options.jwks
   if (!jwks) {
-    const { privateKey } = await generateKeyPair('RS256', { extractable: true })
+    const alg = fapiProfile ? 'PS256' : 'RS256'
+    const { privateKey } = await generateKeyPair(alg, { extractable: true })
     const privateJwk = await exportJWK(privateKey)
-    jwks = { keys: [{ ...privateJwk, use: 'sig', alg: 'RS256' }] }
+    jwks = { keys: [{ ...privateJwk, use: 'sig', alg }] }
   }
 
   // keys held by an external signer (KMS, HSM…) need the oidc-provider feature that accepts them
@@ -174,8 +183,7 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
   const grantTypes = options.grantTypes ?? [
     'authorization_code',
     'refresh_token',
-    'client_credentials',
-    'urn:ietf:params:oauth:grant-type:device_code',
+    ...(fapiProfile ? [] : ['client_credentials', 'urn:ietf:params:oauth:grant-type:device_code']),
     // CIBA clients authenticate, so a public static client cannot use it
     ...(enableCiba && options.clientSecret ? [CIBA_GRANT_TYPE] : []),
   ]
@@ -187,8 +195,10 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
     clientJwks,
     clientJwksUri,
   } = options
-  const requireSignedRequestObject = options.requireSignedRequestObject ?? false
-  const enableJarm = options.enableJarm ?? false
+  // FAPI 1.0 Advanced wants signed request objects and JWT-secured authorization responses
+  const fapi1 = fapiProfile === '1.0-final'
+  const requireSignedRequestObject = options.requireSignedRequestObject ?? fapi1
+  const enableJarm = options.enableJarm ?? fapi1
   const enableWebMessage = options.enableWebMessage ?? false
   const enableRpMetadataChoices = options.enableRpMetadataChoices ?? false
   const mtlsBoundAccessTokens = options.mtlsBoundAccessTokens ?? false
@@ -208,9 +218,12 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
       ? [
           {
             client_id: options.clientId,
-            ...(options.clientSecret
-              ? { client_secret: options.clientSecret }
-              : { token_endpoint_auth_method: 'none' as const }),
+            // FAPI clients authenticate with private_key_jwt, which comes from the client defaults
+            ...(fapiProfile
+              ? {}
+              : options.clientSecret
+                ? { client_secret: options.clientSecret }
+                : { token_endpoint_auth_method: 'none' as const }),
             redirect_uris: [options.redirectUri],
             ...(options.postLogoutRedirectUri ? { post_logout_redirect_uris: [options.postLogoutRedirectUri] } : {}),
             ...(options.backchannelLogoutUri
@@ -241,6 +254,16 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
 
   const accessTokenFormat = options.accessTokenFormat ?? 'opaque'
   const signingAlg = signingAlgFor(jwks)
+  if (fapiProfile && !fapiSigningAlgs(fapiProfile).includes(signingAlg)) {
+    throw new Error(
+      `FAPI ${fapiProfile} requires a ${fapiSigningAlgs(fapiProfile).join(', ')} signing key, got ${signingAlg}`,
+    )
+  }
+  if (fapiProfile && options.clientId && options.redirectUri && !clientJwks && !clientJwksUri) {
+    throw new Error(
+      `FAPI ${fapiProfile} clients authenticate with private_key_jwt: set the static client keys (clientJwks or clientJwksUri)`,
+    )
+  }
 
   const idTokenIncludesUserInfoClaims = options.idTokenIncludesUserInfoClaims ?? false
 
@@ -315,6 +338,12 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
           ] as NonNullable<Configuration['clientAuthMethods']>,
         }
       : {}),
+    ...(fapiProfile
+      ? {
+          clientAuthMethods: ['private_key_jwt'] as NonNullable<Configuration['clientAuthMethods']>,
+          enabledJWA: fapiEnabledJWA(fapiProfile),
+        }
+      : {}),
     fetch: trustedFetch,
     scopes: resolvedScopes,
     claims: resolvedClaims,
@@ -324,7 +353,9 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
       grant_types: ['authorization_code'],
       id_token_signed_response_alg: signingAlg,
       response_types: ['code'],
-      token_endpoint_auth_method: 'client_secret_basic',
+      token_endpoint_auth_method: fapiProfile ? 'private_key_jwt' : 'client_secret_basic',
+      // FAPI 2.0: PAR is mandatory and access tokens are sender-constrained
+      ...(fapiProfile === '2.0' ? { require_pushed_authorization_requests: true, dpop_bound_access_tokens: true } : {}),
       ...(rarTypes.length > 0 ? { authorization_details_types: rarTypes } : {}),
       ...(enableJarm ? { authorization_signed_response_alg: signingAlg } : {}),
     },
@@ -453,6 +484,7 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
           }
         : { enabled: false },
       ciba: enableCiba ? cibaConfiguration(() => provider, cibaApprovalDelay) : { enabled: false },
+      fapi: fapiProfile ? { enabled: true, profile: oidcProviderProfile(fapiProfile) } : { enabled: false },
       requestObjects: {
         enabled: enableJar,
         requireSignedRequestObject,
