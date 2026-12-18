@@ -303,6 +303,45 @@ const parser = yargs(hideBin(process.argv))
       description:
         'JSON object of the credential configurations to offer by id, each a dc+sd-jwt configuration with a vct and the scope that requests it. Setting it enables OpenID4VCI [env: STUBIDP_CREDENTIAL_CONFIGURATIONS]',
     },
+    'enable-attest-client-auth': {
+      type: 'boolean',
+      demandOption: false,
+      env: 'STUBIDP_ENABLE_ATTEST_CLIENT_AUTH',
+      description:
+        'Enable OAuth 2.0 Attestation-Based Client Authentication (attest_jwt_client_auth) and the /challenge endpoint [env: STUBIDP_ENABLE_ATTEST_CLIENT_AUTH]',
+    },
+    'attester-jwks': {
+      type: 'string',
+      demandOption: false,
+      env: 'STUBIDP_ATTESTER_JWKS',
+      description:
+        'JWKS JSON of the trusted attester that signs Client Attestations. Without it (or --attester-jwks-uri), any well-formed attestation is accepted. Implies --enable-attest-client-auth [env: STUBIDP_ATTESTER_JWKS]',
+    },
+    'attester-jwks-uri': {
+      type: 'string',
+      demandOption: false,
+      env: 'STUBIDP_ATTESTER_JWKS_URI',
+      description:
+        'JWKS URI of the trusted attester that signs Client Attestations. Implies --enable-attest-client-auth [env: STUBIDP_ATTESTER_JWKS_URI]',
+    },
+    'client-auth-method': {
+      type: 'string',
+      demandOption: false,
+      env: 'STUBIDP_CLIENT_AUTH_METHOD',
+      choices: [
+        'none',
+        'client_secret_basic',
+        'client_secret_post',
+        'client_secret_jwt',
+        'private_key_jwt',
+        'tls_client_auth',
+        'self_signed_tls_client_auth',
+        'attest_jwt_client_auth',
+        'attest_jwt_client_auth_dpop',
+      ],
+      description:
+        'How the static client authenticates at the token endpoint (default: client_secret_basic, or none without a secret). The attest_jwt_* methods imply --enable-attest-client-auth [env: STUBIDP_CLIENT_AUTH_METHOD]',
+    },
     'enable-jwe': {
       type: 'boolean',
       demandOption: false,

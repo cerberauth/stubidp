@@ -130,6 +130,10 @@ All CLI flags can be set via environment variables instead:
 | `STUBIDP_MTLS_BOUND_ACCESS_TOKENS`          | `false`                           | Bind the access tokens of the static client to its client certificate (implies `STUBIDP_ENABLE_MTLS`)                |
 | `STUBIDP_ENABLE_CIBA`                       | `false`                           | Enable Client Initiated Backchannel Authentication (CIBA, poll mode)                                                 |
 | `STUBIDP_CIBA_APPROVAL_DELAY`               | `0`                               | Seconds the stub authentication device waits before approving a CIBA request                                         |
+| `STUBIDP_ENABLE_ATTEST_CLIENT_AUTH`         | `false`                           | Enable OAuth 2.0 Attestation-Based Client Authentication and the `/challenge` endpoint                               |
+| `STUBIDP_ATTESTER_JWKS`                     | -                                 | JWKS JSON of the trusted attester; without it any well-formed attestation is accepted (implies the above)            |
+| `STUBIDP_ATTESTER_JWKS_URI`                 | -                                 | JWKS URI of the trusted attester, as an alternative to `STUBIDP_ATTESTER_JWKS` (implies the above)                   |
+| `STUBIDP_CLIENT_AUTH_METHOD`                | -                                 | How the static client authenticates, e.g. `attest_jwt_client_auth` (default `client_secret_basic`, or `none`)        |
 
 | `STUBIDP_ENABLE_OPENID4VCI` | `false` | Enable OpenID4VCI (SD-JWT VC credential issuance) |
 | `STUBIDP_CREDENTIAL_CONFIGURATIONS` | - | JSON object of credential configurations by id; enables OpenID4VCI |
@@ -373,6 +377,24 @@ curl -u "$CLIENT_ID:$CLIENT_SECRET" http://localhost:8484/token \
 ```
 
 The static client gets the `urn:openid:params:grant-type:ciba` grant type (it must have a client secret) and the `poll` delivery mode; dynamically registered clients ask for both in their metadata. Ping and push modes are not supported.
+
+## Attestation-Based Client Authentication
+
+StubIdP supports [OAuth 2.0 Attestation-Based Client Authentication](https://datatracker.ietf.org/doc/draft-ietf-oauth-attestation-based-client-auth/) (draft-12), the way wallets of OpenID4VC and EUDI authenticate: the client sends an `OAuth-Client-Attestation` JWT signed by its attester, and an `OAuth-Client-Attestation-PoP` JWT signed with the key the attestation binds it to. Pass `--enable-attest-client-auth`, and `--client-auth-method attest_jwt_client_auth` to make the static client use it:
+
+```bash
+npx @cerberauth/stubidp \
+  --enable-attest-client-auth \
+  --client-auth-method attest_jwt_client_auth \
+  --redirect-uri http://localhost:3000/callback
+```
+
+- **Trust**: by default StubIdP accepts any well-formed attestation whose signature checks out with the key it carries (`x5c` leaf certificate or `jwk` header), so a test wallet needs no real attester. To check attestations against a known attester, pass its keys with `--attester-jwks` (JSON) or `--attester-jwks-uri`: the signing key is then selected by `kid`, and attestations signed by anyone else are rejected.
+- **Challenges**: the PoP must carry a `challenge` issued by StubIdP. Fetch one with `POST /challenge` (`attestation_challenge` in the body, `OAuth-Client-Attestation-Challenge` in the headers), or read it off the `use_attestation_challenge` error of a first attempt and retry. Each PoP `jti` can be used once. Challenges are derived from the signing keys: set `--jwks` (`STUBIDP_JWKS`) on the Worker, or its isolates will not agree on them.
+- **Endpoints**: the method works at the token, pushed authorization request, introspection and revocation endpoints, and the CORS headers expose `OAuth-Client-Attestation-Challenge` and `DPoP-Nonce`.
+- **Clients**: dynamically registered clients set `token_endpoint_auth_method` to `attest_jwt_client_auth` (the attestation `sub` is the `client_id`) or `attest_jwt_client_auth_dpop` (a single DPoP proof acting as the PoP, which requires a DPoP nonce).
+
+Key attestations in OpenID4VCI credential proofs are not supported.
 
 ## OpenID4VCI
 

@@ -157,6 +157,9 @@ export function serviceSettings(
     cimd: onOff(options.enableCimd),
     jar: onOff(options.enableJar),
     jarm: onOff(options.enableJarm),
+    'attest-client-auth': onOff(
+      options.enableAttestClientAuth || options.attesterJwks !== undefined || options.attesterJwksUri !== undefined,
+    ),
     jwe: onOff(options.enableJwe),
     'jwt-introspection': onOff(options.enableJwtIntrospection),
     'jwt-userinfo': onOff(options.enableJwtUserinfo),
@@ -178,6 +181,7 @@ const EXACT_ROUTES: Readonly<Record<string, string>> = {
   '/reg': '/reg',
   '/request': '/request',
   '/backchannel': '/backchannel',
+  '/challenge': '/challenge',
   '/device': '/device',
   '/device/auth': '/device/auth',
   '/session/end': '/session/end',

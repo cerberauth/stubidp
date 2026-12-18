@@ -1,5 +1,10 @@
 import { trace, SpanStatusCode } from '@opentelemetry/api'
 import { generateKeyPair, exportJWK } from 'jose'
+import {
+  ATTEST_CLIENT_AUTH_METHODS,
+  attestClientAuthConfiguration,
+  attestationSecrets,
+} from './attestation.js'
 import { isEmail, isPhone } from './hint.js'
 import { DEFAULT_MTLS_CERT_HEADER, certificateSubjectMatches, parseClientCertificate } from './mtls.js'
 import {
@@ -47,6 +52,8 @@ export interface DefaultUser {
   updated_at?: number
   [key: string]: unknown
 }
+
+export type ClientAuthMethod = NonNullable<ClientMetadata['token_endpoint_auth_method']>
 
 export type EncryptionAlg = NonNullable<ClientMetadata['id_token_encrypted_response_alg']>
 
@@ -107,6 +114,19 @@ export interface ProviderOptions {
   enableOpenid4vci?: boolean
   /** Credential configurations the issuer offers by id, each with the `scope` that requests it. */
   credentialConfigurations?: CredentialConfigurations
+  /**
+   * OAuth 2.0 Attestation-Based Client Authentication: clients authenticate with an `OAuth-Client-Attestation`
+   * JWT and its proof of possession (`attest_jwt_client_auth`, `attest_jwt_client_auth_dpop`), and can fetch
+   * challenges from the challenge endpoint. Implied by `attesterJwks`, `attesterJwksUri` and the attest
+   * `clientAuthMethod`s.
+   */
+  enableAttestClientAuth?: boolean
+  /** Keys of the trusted attester. Without them, any well-formed attestation is accepted. */
+  attesterJwks?: Configuration['jwks']
+  /** JWKS URI of the trusted attester, as an alternative to `attesterJwks`. */
+  attesterJwksUri?: string
+  /** How the static client authenticates at the token endpoint. Defaults to `client_secret_basic`, or `none` without a secret. */
+  clientAuthMethod?: ClientAuthMethod
   /** Allow encrypted (JWE) ID Token, UserInfo and introspection responses for clients that register a key. */
   enableJwe?: boolean
   idTokenEncryptedResponseAlg?: EncryptionAlg
@@ -187,6 +207,15 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
     throw new Error(`STUBIDP_CIBA_APPROVAL_DELAY must be a non-negative integer number of seconds`)
   }
   const enableOpenid4vci = isOpenid4vciEnabled(options)
+  const { attesterJwks, attesterJwksUri, clientAuthMethod } = options
+  const enableAttestClientAuth =
+    options.enableAttestClientAuth ??
+    (!!attesterJwks ||
+      !!attesterJwksUri ||
+      (clientAuthMethod !== undefined && (ATTEST_CLIENT_AUTH_METHODS as readonly string[]).includes(clientAuthMethod)))
+  if (clientAuthMethod?.startsWith('attest_') && !enableAttestClientAuth) {
+    throw new Error(`STUBIDP_CLIENT_AUTH_METHOD ${clientAuthMethod} requires STUBIDP_ENABLE_ATTEST_CLIENT_AUTH`)
+  }
   const grantTypes = options.grantTypes ?? [
     'authorization_code',
     'refresh_token',
@@ -225,9 +254,14 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
       ? [
           {
             client_id: options.clientId,
-            ...(options.clientSecret
+            ...(options.clientSecret && (!clientAuthMethod || clientAuthMethod.startsWith('client_secret_'))
               ? { client_secret: options.clientSecret }
-              : { token_endpoint_auth_method: 'none' as const }),
+              : {}),
+            ...(clientAuthMethod
+              ? { token_endpoint_auth_method: clientAuthMethod }
+              : options.clientSecret
+                ? {}
+                : { token_endpoint_auth_method: 'none' as const }),
             redirect_uris: [options.redirectUri],
             ...(options.postLogoutRedirectUri ? { post_logout_redirect_uris: [options.postLogoutRedirectUri] } : {}),
             ...(options.backchannelLogoutUri
@@ -326,8 +360,8 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
     )
 
   const configuration: Configuration = {
-    // oidc-provider only accepts the mutual TLS methods when they are listed next to its defaults
-    ...(enableMtls
+    // oidc-provider only accepts the mutual TLS and attestation methods when they are listed next to its defaults
+    ...(enableMtls || enableAttestClientAuth
       ? {
           clientAuthMethods: [
             'none',
@@ -335,8 +369,8 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
             'client_secret_jwt',
             'client_secret_post',
             'private_key_jwt',
-            'tls_client_auth',
-            'self_signed_tls_client_auth',
+            ...(enableMtls ? ['tls_client_auth', 'self_signed_tls_client_auth'] : []),
+            ...(enableAttestClientAuth ? ATTEST_CLIENT_AUTH_METHODS : []),
           ] as NonNullable<Configuration['clientAuthMethods']>,
         }
       : {}),
@@ -550,6 +584,15 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
 
       return origins.includes(origin)
     },
+  }
+
+  if (enableAttestClientAuth) {
+    // assigned apart because the typings tie the feature to a DPoP nonce secret. Attestation challenges and DPoP
+    // nonces go through the same challenge endpoint, so DPoP needs one too.
+    Object.assign(configuration.features!, {
+      attestClientAuth: attestClientAuthConfiguration(jwks, { attesterJwks, attesterJwksUri }),
+      dPoP: { enabled: true, nonceSecret: attestationSecrets(jwks).nonceSecret },
+    })
   }
 
   if (credentialConfigurations) {
