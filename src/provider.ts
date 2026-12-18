@@ -1,10 +1,6 @@
 import { trace, SpanStatusCode } from '@opentelemetry/api'
 import { generateKeyPair, exportJWK } from 'jose'
-import {
-  ATTEST_CLIENT_AUTH_METHODS,
-  attestClientAuthConfiguration,
-  attestationSecrets,
-} from './attestation.js'
+import { ATTEST_CLIENT_AUTH_METHODS, attestClientAuthConfiguration, attestationSecrets } from './attestation.js'
 import { isEmail, isPhone } from './hint.js'
 import { DEFAULT_MTLS_CERT_HEADER, certificateSubjectMatches, parseClientCertificate } from './mtls.js'
 import {

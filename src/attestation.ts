@@ -25,7 +25,10 @@ function secretFor(jwks: NonNullable<Configuration['jwks']>, label: string): Buf
 
 /** The secret behind the challenges of the challenge endpoint, and the one behind the DPoP nonces it is used with. */
 export function attestationSecrets(jwks: NonNullable<Configuration['jwks']>) {
-  return { challengeSecret: secretFor(jwks, 'attest-challenge-secret'), nonceSecret: secretFor(jwks, 'dpop-nonce-secret') }
+  return {
+    challengeSecret: secretFor(jwks, 'attest-challenge-secret'),
+    nonceSecret: secretFor(jwks, 'dpop-nonce-secret'),
+  }
 }
 
 function pem(x5c: string): string {
@@ -55,7 +58,9 @@ export function attestationKeyResolver({ attesterJwks, attesterJwksUri }: Attest
     if (header.jwk) {
       return (await importJWK(header.jwk, alg)) as CryptoKey
     }
-    throw new Error('the Client Attestation carries no x5c or jwk header to verify it with, and no attester is configured')
+    throw new Error(
+      'the Client Attestation carries no x5c or jwk header to verify it with, and no attester is configured',
+    )
   }
 }
 

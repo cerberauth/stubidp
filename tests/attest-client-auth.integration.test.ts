@@ -62,7 +62,10 @@ describe('Attestation-Based Client Authentication', () => {
       .sign(attester.privateKey)
   }
 
-  async function pop(instance: Keys, { challenge, aud = issuer, jti = crypto.randomUUID() }: Record<string, string> = {}) {
+  async function pop(
+    instance: Keys,
+    { challenge, aud = issuer, jti = crypto.randomUUID() }: Record<string, string> = {},
+  ) {
     return new SignJWT({ ...(challenge ? { challenge } : {}), jti })
       .setProtectedHeader({ alg: 'ES256', typ: 'oauth-client-attestation-pop+jwt' })
       .setIssuer(clientId)
@@ -200,7 +203,10 @@ describe('Attestation-Based Client Authentication', () => {
     const instance = await newKeys('instance')
 
     const res = await clientCredentials(baseUrl, {
-      'oauth-client-attestation': await attestation(attester, instance, { sub: 'someone-else', signedWithHeaderKey: true }),
+      'oauth-client-attestation': await attestation(attester, instance, {
+        sub: 'someone-else',
+        signedWithHeaderKey: true,
+      }),
       'oauth-client-attestation-pop': await pop(instance, { challenge: await challenge(baseUrl) }),
     })
     expect(res.status).toBe(401)
