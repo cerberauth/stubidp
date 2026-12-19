@@ -1,5 +1,6 @@
 import type { Configuration, SigningAlgorithmWithNone } from 'oidc-provider'
 
+import { FAPI_PROFILES } from './fapi.js'
 import type { CredentialConfigurations } from './openid4vci.js'
 import type { DefaultUser, EncryptionAlg } from './provider.js'
 import type { AppOptions } from './server.js'
@@ -8,6 +9,17 @@ import type { AppOptions } from './server.js'
 export type ConfigEnv = Record<string, unknown>
 
 const ACCESS_TOKEN_FORMATS = ['opaque', 'jwt'] as const
+const CLIENT_AUTH_METHODS = [
+  'none',
+  'client_secret_basic',
+  'client_secret_post',
+  'client_secret_jwt',
+  'private_key_jwt',
+  'tls_client_auth',
+  'self_signed_tls_client_auth',
+  'attest_jwt_client_auth',
+  'attest_jwt_client_auth_dpop',
+] as const
 
 function invalid(name: string, reason: string): Error {
   return new Error(`${name} ${reason}`)
@@ -124,6 +136,12 @@ export function resolveConfig(env: ConfigEnv): AppOptions {
       'STUBIDP_CREDENTIAL_CONFIGURATIONS',
       'a JSON object of credential configurations by id',
     ),
+    enableAttestClientAuth: bool(env, 'STUBIDP_ENABLE_ATTEST_CLIENT_AUTH'),
+    attesterJwks: json<NonNullable<Configuration['jwks']>>(env, 'STUBIDP_ATTESTER_JWKS', 'a valid JWKS JSON document'),
+    attesterJwksUri: str(env, 'STUBIDP_ATTESTER_JWKS_URI'),
+    clientAuthMethod: oneOf(env, 'STUBIDP_CLIENT_AUTH_METHOD', CLIENT_AUTH_METHODS),
+    fapiProfile: oneOf(env, 'STUBIDP_FAPI_PROFILE', FAPI_PROFILES),
+    dpopNonce: bool(env, 'STUBIDP_DPOP_NONCE'),
     enableJwe: bool(env, 'STUBIDP_ENABLE_JWE'),
     idTokenEncryptedResponseAlg: str(env, 'STUBIDP_ID_TOKEN_ENCRYPTED_RESPONSE_ALG') as EncryptionAlg | undefined,
     userinfoEncryptedResponseAlg: str(env, 'STUBIDP_USERINFO_ENCRYPTED_RESPONSE_ALG') as EncryptionAlg | undefined,

@@ -130,6 +130,12 @@ All CLI flags can be set via environment variables instead:
 | `STUBIDP_MTLS_BOUND_ACCESS_TOKENS`          | `false`                           | Bind the access tokens of the static client to its client certificate (implies `STUBIDP_ENABLE_MTLS`)                |
 | `STUBIDP_ENABLE_CIBA`                       | `false`                           | Enable Client Initiated Backchannel Authentication (CIBA, poll mode)                                                 |
 | `STUBIDP_CIBA_APPROVAL_DELAY`               | `0`                               | Seconds the stub authentication device waits before approving a CIBA request                                         |
+| `STUBIDP_ENABLE_ATTEST_CLIENT_AUTH`         | `false`                           | Enable OAuth 2.0 Attestation-Based Client Authentication and the `/challenge` endpoint                               |
+| `STUBIDP_ATTESTER_JWKS`                     | -                                 | JWKS JSON of the trusted attester; without it any well-formed attestation is accepted (implies the above)            |
+| `STUBIDP_ATTESTER_JWKS_URI`                 | -                                 | JWKS URI of the trusted attester, as an alternative to `STUBIDP_ATTESTER_JWKS` (implies the above)                   |
+| `STUBIDP_FAPI_PROFILE`                      | -                                 | Enforce a FAPI profile: `2.0` (FAPI 2.0 Security Profile) or `1.0-advanced` (FAPI 1.0 Advanced)                      |
+| `STUBIDP_DPOP_NONCE`                        | `false`                           | Require the server-provided nonce in the DPoP proofs of clients                                                      |
+| `STUBIDP_CLIENT_AUTH_METHOD`                | -                                 | How the static client authenticates, e.g. `attest_jwt_client_auth` (default `client_secret_basic`, or `none`)        |
 
 | `STUBIDP_ENABLE_OPENID4VCI` | `false` | Enable OpenID4VCI (SD-JWT VC credential issuance) |
 | `STUBIDP_CREDENTIAL_CONFIGURATIONS` | - | JSON object of credential configurations by id; enables OpenID4VCI |
@@ -373,6 +379,52 @@ curl -u "$CLIENT_ID:$CLIENT_SECRET" http://localhost:8484/token \
 ```
 
 The static client gets the `urn:openid:params:grant-type:ciba` grant type (it must have a client secret) and the `poll` delivery mode; dynamically registered clients ask for both in their metadata. Ping and push modes are not supported.
+
+## FAPI profiles
+
+StubIdP can enforce a [Financial-grade API](https://openid.net/wg/fapi/) profile, to test FAPI clients without a bank or the conformance suite. Pass `--fapi-profile 2.0` for the [FAPI 2.0 Security Profile](https://openid.net/specs/fapi-security-profile-2_0-final.html), or `--fapi-profile 1.0-advanced` for [FAPI 1.0 Advanced](https://openid.net/specs/openid-financial-api-part-2-1_0-final.html):
+
+```bash
+npx @cerberauth/stubidp \
+  --fapi-profile 2.0 \
+  --client-jwks-file ./client-jwks.json \
+  --redirect-uri http://localhost:3000/callback
+```
+
+Requests that do not follow the profile are rejected, whatever the client (the static one or one registered through `--enable-registration`):
+
+|                         | `2.0`                                                                                | `1.0-advanced`                                                           |
+| ----------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| Authorization requests  | pushed (PAR) only                                                                    | signed request object (JAR) required, `nonce` or `state` required        |
+| Authorization responses | `code`, with `iss`                                                                   | `code` with JARM (`response_mode=jwt`), or `code id_token` with `s_hash` |
+| PKCE                    | `S256` required                                                                      | `S256` required on pushed requests                                       |
+| Client authentication   | `private_key_jwt`, or mutual TLS with `--enable-mtls`                                | `private_key_jwt` or mutual TLS                                          |
+| Access tokens           | DPoP-bound by default, or bound to a certificate (`--enable-mtls`)                   | bound to the client certificate (mutual TLS is on)                       |
+| Signatures              | PS256, ES256 or EdDSA, and an ES256 key is generated when `--jwks-file` is not given | same                                                                     |
+
+The device flow is off. Clients registering with a client secret, no authentication, bearer tokens or another algorithm get `invalid_client_metadata`; the ones that do not say get `private_key_jwt` and sender-constrained tokens. With `1.0-advanced`, JAR, JARM and mutual TLS are switched on, and a proxy has to forward the client certificate as described in [Mutual TLS](#mutual-tls-rfc-8705).
+
+The static client cannot use a secret or `none`, so it authenticates with `private_key_jwt` and needs its keys: `--client-jwks`, `--client-jwks-file` or `--client-jwks-uri` (or `--client-auth-method self_signed_tls_client_auth`, with the certificate in the `x5c` of the keys). Its client secret is ignored. If your signing keys come from `--jwks-file`, they must use PS256, ES256 or EdDSA. Add `--dpop-nonce` to require the server-provided nonce in DPoP proofs (`DPoP-Nonce` header, `use_dpop_nonce` error), which FAPI 2.0 allows. It cannot be combined with attestation-based client authentication.
+
+Not covered: FAPI 1.0 Message Signing, and the checks of the conformance suite that are about the client or about TLS (cipher suites, certificate chains).
+
+## Attestation-Based Client Authentication
+
+StubIdP supports [OAuth 2.0 Attestation-Based Client Authentication](https://datatracker.ietf.org/doc/draft-ietf-oauth-attestation-based-client-auth/) (draft-12), the way wallets of OpenID4VC and EUDI authenticate: the client sends an `OAuth-Client-Attestation` JWT signed by its attester, and an `OAuth-Client-Attestation-PoP` JWT signed with the key the attestation binds it to. Pass `--enable-attest-client-auth`, and `--client-auth-method attest_jwt_client_auth` to make the static client use it:
+
+```bash
+npx @cerberauth/stubidp \
+  --enable-attest-client-auth \
+  --client-auth-method attest_jwt_client_auth \
+  --redirect-uri http://localhost:3000/callback
+```
+
+- **Trust**: by default StubIdP accepts any well-formed attestation whose signature checks out with the key it carries (`x5c` leaf certificate or `jwk` header), so a test wallet needs no real attester. To check attestations against a known attester, pass its keys with `--attester-jwks` (JSON) or `--attester-jwks-uri`: the signing key is then selected by `kid`, and attestations signed by anyone else are rejected.
+- **Challenges**: the PoP must carry a `challenge` issued by StubIdP. Fetch one with `POST /challenge` (`attestation_challenge` in the body, `OAuth-Client-Attestation-Challenge` in the headers), or read it off the `use_attestation_challenge` error of a first attempt and retry. Each PoP `jti` can be used once. Challenges are derived from the signing keys: set `--jwks` (`STUBIDP_JWKS`) on the Worker, or its isolates will not agree on them.
+- **Endpoints**: the method works at the token, pushed authorization request, introspection and revocation endpoints, and the CORS headers expose `OAuth-Client-Attestation-Challenge` and `DPoP-Nonce`.
+- **Clients**: dynamically registered clients set `token_endpoint_auth_method` to `attest_jwt_client_auth` (the attestation `sub` is the `client_id`) or `attest_jwt_client_auth_dpop` (a single DPoP proof acting as the PoP, which requires a DPoP nonce).
+
+Key attestations in OpenID4VCI credential proofs are not supported.
 
 ## OpenID4VCI
 
