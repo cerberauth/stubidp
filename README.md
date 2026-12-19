@@ -621,7 +621,7 @@ services:
 
 ## Cloudflare Workers
 
-Deploy StubIdP as a globally distributed OIDC server on Cloudflare Workers with D1 persistent storage.
+Deploy StubIdP as a globally distributed OIDC server on Cloudflare Workers.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/cerberauth/stubidp)
 

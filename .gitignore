@@ -41,6 +41,7 @@ yarn-error.log*
 !.env.example
 
 # wrangler local dev secrets (override template)
+.wrangler
 .dev.vars.local
 
 # vercel
