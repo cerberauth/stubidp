@@ -9,6 +9,9 @@ import { createApp } from './server.js'
 
 export interface Env {
   DB: D1Database
+  // Cloudflare Rate Limiting binding (see `ratelimits` in wrangler.json), optional so the worker runs without it
+  RATE_LIMITER?: RateLimit
+  STUBIDP_RATE_LIMIT_DISABLED?: string
   STUBIDP_CLIENT_ID: string
   STUBIDP_CLIENT_SECRET: string
   STUBIDP_REDIRECT_URI: string
@@ -86,6 +89,34 @@ async function ensureApp(currentEnv: Env): Promise<Express> {
 }
 
 const app = express()
+
+// Paths that must stay reachable for relying parties and probes, mirrors the skip list of the Node rate limiter
+const RATE_LIMIT_SKIPPED_PATHS = new Set(['/.well-known/openid-configuration', '/jwks', '/healthz', '/readyz'])
+
+app.use(async (req, res, next) => {
+  try {
+    const { RATE_LIMITER, STUBIDP_RATE_LIMIT_DISABLED } = env as unknown as Env
+    if (!RATE_LIMITER || STUBIDP_RATE_LIMIT_DISABLED === 'true' || RATE_LIMIT_SKIPPED_PATHS.has(req.path)) {
+      next()
+      return
+    }
+
+    // The limiter counts per key and per Cloudflare location, key on the client IP
+    const key = req.get('cf-connecting-ip') ?? req.ip ?? 'unknown'
+    const { success } = await RATE_LIMITER.limit({ key })
+    if (success) {
+      next()
+      return
+    }
+
+    res.status(429).set('Retry-After', '60').json({
+      error: 'too_many_requests',
+      error_description: 'rate limit exceeded, retry later',
+    })
+  } catch (err) {
+    next(err)
+  }
+})
 
 app.use(async (req, res, next) => {
   try {

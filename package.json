@@ -96,7 +96,7 @@
   },
   "devDependencies": {
     "@cerberauth/tokens": "0.4.1",
-    "@cloudflare/workers-types": "5.20261210.1",
+    "@cloudflare/workers-types": "5.20261217.1",
     "@eslint/eslintrc": "3.3.7",
     "@eslint/js": "10.0.1",
     "@eslint/json": "2.1.2",
