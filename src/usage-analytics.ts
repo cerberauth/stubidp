@@ -160,6 +160,8 @@ export function serviceSettings(
     'attest-client-auth': onOff(
       options.enableAttestClientAuth || options.attesterJwks !== undefined || options.attesterJwksUri !== undefined,
     ),
+    fapi: options.fapiProfile ?? 'off',
+    'dpop-nonce': onOff(options.dpopNonce),
     jwe: onOff(options.enableJwe),
     'jwt-introspection': onOff(options.enableJwtIntrospection),
     'jwt-userinfo': onOff(options.enableJwtUserinfo),

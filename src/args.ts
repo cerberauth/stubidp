@@ -342,6 +342,21 @@ const parser = yargs(hideBin(process.argv))
       description:
         'How the static client authenticates at the token endpoint (default: client_secret_basic, or none without a secret). The attest_jwt_* methods imply --enable-attest-client-auth [env: STUBIDP_CLIENT_AUTH_METHOD]',
     },
+    'fapi-profile': {
+      type: 'string',
+      demandOption: false,
+      env: 'STUBIDP_FAPI_PROFILE',
+      choices: ['2.0', '1.0-advanced'],
+      description:
+        'Enforce a Financial-grade API profile: 2.0 (FAPI 2.0 Security Profile) or 1.0-advanced (FAPI 1.0 Advanced). The static client then needs --client-jwks (private_key_jwt) [env: STUBIDP_FAPI_PROFILE]',
+    },
+    'dpop-nonce': {
+      type: 'boolean',
+      demandOption: false,
+      env: 'STUBIDP_DPOP_NONCE',
+      description:
+        'Require the server-provided nonce in the DPoP proofs of clients (RFC 9449 section 8) [env: STUBIDP_DPOP_NONCE]',
+    },
     'enable-jwe': {
       type: 'boolean',
       demandOption: false,

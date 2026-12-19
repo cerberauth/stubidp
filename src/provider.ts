@@ -1,6 +1,13 @@
 import { trace, SpanStatusCode } from '@opentelemetry/api'
 import { generateKeyPair, exportJWK } from 'jose'
 import { ATTEST_CLIENT_AUTH_METHODS, attestClientAuthConfiguration, attestationSecrets } from './attestation.js'
+import {
+  assertFapiSigningAlg,
+  fapiClientAuthMethods,
+  fapiEnabledJWA,
+  oidcProviderProfile,
+  type FapiProfile,
+} from './fapi.js'
 import { isEmail, isPhone } from './hint.js'
 import { DEFAULT_MTLS_CERT_HEADER, certificateSubjectMatches, parseClientCertificate } from './mtls.js'
 import {
@@ -20,6 +27,7 @@ import {
   SigningAlgorithmWithNone,
   AsymmetricSigningAlgorithm,
   ExternalSigningKey,
+  errors,
 } from 'oidc-provider'
 import type { DatabaseInstance } from './db/db.js'
 import { CIBA_GRANT_TYPE, cibaConfiguration } from './ciba.js'
@@ -123,6 +131,15 @@ export interface ProviderOptions {
   attesterJwksUri?: string
   /** How the static client authenticates at the token endpoint. Defaults to `client_secret_basic`, or `none` without a secret. */
   clientAuthMethod?: ClientAuthMethod
+  /**
+   * Financial-grade API profile. `2.0` (FAPI 2.0 Security Profile) requires pushed authorization requests, PKCE,
+   * sender-constrained (DPoP or mutual TLS) access tokens and `private_key_jwt` or mutual TLS client authentication.
+   * `1.0-advanced` (FAPI 1.0 Advanced) requires signed request objects, JARM or `s_hash`, mutual TLS bound
+   * access tokens and the same client authentication. Both limit signatures to PS256, ES256 and EdDSA.
+   */
+  fapiProfile?: FapiProfile
+  /** Require the server-provided nonce in the DPoP proofs of clients. */
+  dpopNonce?: boolean
   /** Allow encrypted (JWE) ID Token, UserInfo and introspection responses for clients that register a key. */
   enableJwe?: boolean
   idTokenEncryptedResponseAlg?: EncryptionAlg
@@ -190,9 +207,11 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
 
   let jwks = options.jwks
   if (!jwks) {
-    const { privateKey } = await generateKeyPair('RS256', { extractable: true })
+    // RS256 is not one of the signing algorithms of the FAPI profiles
+    const alg = options.fapiProfile ? 'ES256' : 'RS256'
+    const { privateKey } = await generateKeyPair(alg, { extractable: true })
     const privateJwk = await exportJWK(privateKey)
-    jwks = { keys: [{ ...privateJwk, use: 'sig', alg: 'RS256' }] }
+    jwks = { keys: [{ ...privateJwk, use: 'sig', alg }] }
   }
 
   // keys held by an external signer (KMS, HSM…) need the oidc-provider feature that accepts them
@@ -212,11 +231,15 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
   if (clientAuthMethod?.startsWith('attest_') && !enableAttestClientAuth) {
     throw new Error(`STUBIDP_CLIENT_AUTH_METHOD ${clientAuthMethod} requires STUBIDP_ENABLE_ATTEST_CLIENT_AUTH`)
   }
+  const fapiProfile = options.fapiProfile
+  if (fapiProfile && enableAttestClientAuth) {
+    throw new Error('STUBIDP_FAPI_PROFILE cannot be combined with attestation-based client authentication')
+  }
   const grantTypes = options.grantTypes ?? [
     'authorization_code',
     'refresh_token',
-    'client_credentials',
-    'urn:ietf:params:oauth:grant-type:device_code',
+    // FAPI is about the authorization code flow: no device flow or shared secret grants for the static client
+    ...(fapiProfile ? [] : ['client_credentials', 'urn:ietf:params:oauth:grant-type:device_code']),
     // CIBA clients authenticate, so a public static client cannot use it
     ...(enableCiba && options.clientSecret ? [CIBA_GRANT_TYPE] : []),
     ...(enableOpenid4vci ? [PRE_AUTHORIZED_CODE_GRANT_TYPE] : []),
@@ -229,12 +252,14 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
     clientJwks,
     clientJwksUri,
   } = options
-  const requireSignedRequestObject = options.requireSignedRequestObject ?? false
-  const enableJarm = options.enableJarm ?? false
+  // FAPI 1.0 Advanced asks for signed request objects, and for JARM or an `s_hash` in the ID token
+  const requireSignedRequestObject = options.requireSignedRequestObject ?? fapiProfile === '1.0-advanced'
+  const enableJarm = options.enableJarm ?? fapiProfile === '1.0-advanced'
   const enableWebMessage = options.enableWebMessage ?? false
   const enableRpMetadataChoices = options.enableRpMetadataChoices ?? false
-  const mtlsBoundAccessTokens = options.mtlsBoundAccessTokens ?? false
-  const enableMtls = options.enableMtls ?? mtlsBoundAccessTokens
+  // FAPI 1.0 Advanced only knows mutual TLS to constrain the sender of access tokens
+  const mtlsBoundAccessTokens = fapiProfile === '1.0-advanced' || (options.mtlsBoundAccessTokens ?? false)
+  const enableMtls = fapiProfile === '1.0-advanced' || (options.enableMtls ?? mtlsBoundAccessTokens)
   const mtlsCertHeader = options.mtlsCertHeader ?? DEFAULT_MTLS_CERT_HEADER
   const { idTokenEncryptedResponseAlg, userinfoEncryptedResponseAlg, introspectionEncryptedResponseAlg } = options
   // choosing an encryption algorithm implies JWE
@@ -245,49 +270,69 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
   // setting a request object algorithm or requiring signed request objects implies JAR
   const enableJar = options.enableJar ?? (!!requestObjectSigningAlg || requireSignedRequestObject)
 
-  const staticClient =
-    options.clientId && options.redirectUri
-      ? [
-          {
-            client_id: options.clientId,
-            ...(options.clientSecret && (!clientAuthMethod || clientAuthMethod.startsWith('client_secret_'))
-              ? { client_secret: options.clientSecret }
-              : {}),
-            ...(clientAuthMethod
-              ? { token_endpoint_auth_method: clientAuthMethod }
-              : options.clientSecret
-                ? {}
-                : { token_endpoint_auth_method: 'none' as const }),
-            redirect_uris: [options.redirectUri],
-            ...(options.postLogoutRedirectUri ? { post_logout_redirect_uris: [options.postLogoutRedirectUri] } : {}),
-            ...(options.backchannelLogoutUri
-              ? { backchannel_logout_uri: options.backchannelLogoutUri, backchannel_logout_session_required: true }
-              : {}),
-            response_types: ['code'] as ['code'],
-            ...(mtlsBoundAccessTokens ? { tls_client_certificate_bound_access_tokens: true } : {}),
-            ...(enableCiba && grantTypes.includes(CIBA_GRANT_TYPE)
-              ? { backchannel_token_delivery_mode: 'poll' as const }
-              : {}),
-            grant_types: grantTypes,
-            ...(introspectionSignedResponseAlg
-              ? { introspection_signed_response_alg: introspectionSignedResponseAlg }
-              : {}),
-            ...(userinfoSignedResponseAlg ? { userinfo_signed_response_alg: userinfoSignedResponseAlg } : {}),
-            ...(idTokenEncryptedResponseAlg ? { id_token_encrypted_response_alg: idTokenEncryptedResponseAlg } : {}),
-            ...(userinfoEncryptedResponseAlg ? { userinfo_encrypted_response_alg: userinfoEncryptedResponseAlg } : {}),
-            ...(introspectionEncryptedResponseAlg
-              ? { introspection_encrypted_response_alg: introspectionEncryptedResponseAlg }
-              : {}),
-            ...(requestObjectSigningAlg ? { request_object_signing_alg: requestObjectSigningAlg } : {}),
-            ...(requireSignedRequestObject ? { require_signed_request_object: true } : {}),
-            ...(clientJwks ? { jwks: clientJwks } : {}),
-            ...(clientJwksUri ? { jwks_uri: clientJwksUri } : {}),
-          },
-        ]
-      : []
+  const hasStaticClient = !!(options.clientId && options.redirectUri)
+  // a FAPI client cannot use a secret or no authentication: it needs keys, or a certificate
+  const staticAuthMethod: ClientAuthMethod | undefined =
+    clientAuthMethod ?? (fapiProfile && (clientJwks || clientJwksUri) ? 'private_key_jwt' : undefined)
+  if (fapiProfile && hasStaticClient) {
+    if (!staticAuthMethod) {
+      throw new Error(
+        'STUBIDP_FAPI_PROFILE needs keys for the static client (STUBIDP_CLIENT_JWKS or STUBIDP_CLIENT_JWKS_URI) to ' +
+          'authenticate with private_key_jwt: a client secret or no authentication is not allowed. ' +
+          'Use STUBIDP_ENABLE_REGISTRATION to register FAPI clients instead.',
+      )
+    }
+    if (!fapiClientAuthMethods(enableMtls).includes(staticAuthMethod)) {
+      throw new Error(
+        `STUBIDP_CLIENT_AUTH_METHOD ${staticAuthMethod} is not allowed by the FAPI profile, use ${fapiClientAuthMethods(enableMtls).join(' or ')}`,
+      )
+    }
+  }
+
+  const staticClient = hasStaticClient
+    ? [
+        {
+          client_id: options.clientId!,
+          ...(options.clientSecret && (!staticAuthMethod || staticAuthMethod.startsWith('client_secret_'))
+            ? { client_secret: options.clientSecret }
+            : {}),
+          ...(staticAuthMethod
+            ? { token_endpoint_auth_method: staticAuthMethod }
+            : options.clientSecret
+              ? {}
+              : { token_endpoint_auth_method: 'none' as const }),
+          redirect_uris: [options.redirectUri!],
+          ...(options.postLogoutRedirectUri ? { post_logout_redirect_uris: [options.postLogoutRedirectUri] } : {}),
+          ...(options.backchannelLogoutUri
+            ? { backchannel_logout_uri: options.backchannelLogoutUri, backchannel_logout_session_required: true }
+            : {}),
+          response_types: ['code'] as ['code'],
+          ...(mtlsBoundAccessTokens ? { tls_client_certificate_bound_access_tokens: true } : {}),
+          ...(fapiProfile === '2.0' && !mtlsBoundAccessTokens ? { dpop_bound_access_tokens: true } : {}),
+          ...(enableCiba && grantTypes.includes(CIBA_GRANT_TYPE)
+            ? { backchannel_token_delivery_mode: 'poll' as const }
+            : {}),
+          grant_types: grantTypes,
+          ...(introspectionSignedResponseAlg
+            ? { introspection_signed_response_alg: introspectionSignedResponseAlg }
+            : {}),
+          ...(userinfoSignedResponseAlg ? { userinfo_signed_response_alg: userinfoSignedResponseAlg } : {}),
+          ...(idTokenEncryptedResponseAlg ? { id_token_encrypted_response_alg: idTokenEncryptedResponseAlg } : {}),
+          ...(userinfoEncryptedResponseAlg ? { userinfo_encrypted_response_alg: userinfoEncryptedResponseAlg } : {}),
+          ...(introspectionEncryptedResponseAlg
+            ? { introspection_encrypted_response_alg: introspectionEncryptedResponseAlg }
+            : {}),
+          ...(requestObjectSigningAlg ? { request_object_signing_alg: requestObjectSigningAlg } : {}),
+          ...(requireSignedRequestObject ? { require_signed_request_object: true } : {}),
+          ...(clientJwks ? { jwks: clientJwks } : {}),
+          ...(clientJwksUri ? { jwks_uri: clientJwksUri } : {}),
+        },
+      ]
+    : []
 
   const accessTokenFormat = options.accessTokenFormat ?? 'opaque'
   const signingAlg = signingAlgFor(jwks)
+  if (fapiProfile) assertFapiSigningAlg(signingAlg)
 
   const idTokenIncludesUserInfoClaims = options.idTokenIncludesUserInfoClaims ?? false
 
@@ -357,19 +402,21 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
 
   const configuration: Configuration = {
     // oidc-provider only accepts the mutual TLS and attestation methods when they are listed next to its defaults
-    ...(enableMtls || enableAttestClientAuth
-      ? {
-          clientAuthMethods: [
-            'none',
-            'client_secret_basic',
-            'client_secret_jwt',
-            'client_secret_post',
-            'private_key_jwt',
-            ...(enableMtls ? ['tls_client_auth', 'self_signed_tls_client_auth'] : []),
-            ...(enableAttestClientAuth ? ATTEST_CLIENT_AUTH_METHODS : []),
-          ] as NonNullable<Configuration['clientAuthMethods']>,
-        }
-      : {}),
+    ...(fapiProfile
+      ? { clientAuthMethods: fapiClientAuthMethods(enableMtls) }
+      : enableMtls || enableAttestClientAuth
+        ? {
+            clientAuthMethods: [
+              'none',
+              'client_secret_basic',
+              'client_secret_jwt',
+              'client_secret_post',
+              'private_key_jwt',
+              ...(enableMtls ? ['tls_client_auth', 'self_signed_tls_client_auth'] : []),
+              ...(enableAttestClientAuth ? ATTEST_CLIENT_AUTH_METHODS : []),
+            ] as NonNullable<Configuration['clientAuthMethods']>,
+          }
+        : {}),
     fetch: trustedFetch,
     scopes: resolvedScopes,
     claims: resolvedClaims,
@@ -379,10 +426,37 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
       grant_types: ['authorization_code'],
       id_token_signed_response_alg: signingAlg,
       response_types: ['code'],
-      token_endpoint_auth_method: 'client_secret_basic',
+      token_endpoint_auth_method: fapiProfile ? 'private_key_jwt' : 'client_secret_basic',
+      // access tokens must be sender-constrained: by DPoP unless mutual TLS is the way to, where the client picks
+      ...(fapiProfile === '2.0' && !enableMtls ? { dpop_bound_access_tokens: true } : {}),
+      ...(fapiProfile === '1.0-advanced' ? { tls_client_certificate_bound_access_tokens: true } : {}),
       ...(rarTypes.length > 0 ? { authorization_details_types: rarTypes } : {}),
       ...(enableJarm ? { authorization_signed_response_alg: signingAlg } : {}),
     },
+    ...(fapiProfile
+      ? {
+          // FAPI is the authorization code flow, 1.0 Advanced also allowing the hybrid `code id_token` one
+          responseTypes: fapiProfile === '2.0' ? ['code' as const] : ['code id_token' as const, 'code' as const],
+          enabledJWA: fapiEnabledJWA(),
+          extraClientMetadata: {
+            // listed so that the sender constraint is checked on every client, registered or not
+            properties: ['dpop_bound_access_tokens'],
+            validator(_ctx: unknown, _key: string, _value: unknown, metadata: Record<string, unknown>) {
+              const bound =
+                fapiProfile === '1.0-advanced'
+                  ? metadata.tls_client_certificate_bound_access_tokens
+                  : metadata.dpop_bound_access_tokens || metadata.tls_client_certificate_bound_access_tokens
+              if (!bound) {
+                throw new errors.InvalidClientMetadata(
+                  fapiProfile === '1.0-advanced'
+                    ? 'the FAPI profile requires tls_client_certificate_bound_access_tokens'
+                    : 'the FAPI profile requires dpop_bound_access_tokens or tls_client_certificate_bound_access_tokens',
+                )
+              }
+            },
+          },
+        }
+      : {}),
     // opt-in: keep requested claims in the ID token instead of splitting them
     // off to the UserInfo endpoint, so clients get email/profile without a /me call
     conformIdTokenClaims: !idTokenIncludesUserInfoClaims,
@@ -475,7 +549,13 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
             }
           : { enabled: false },
       deviceFlow: {
+        enabled: !fapiProfile,
+      },
+      fapi: fapiProfile ? { enabled: true, profile: oidcProviderProfile(fapiProfile) } : { enabled: false },
+      pushedAuthorizationRequests: {
         enabled: true,
+        // FAPI 2.0 only takes authorization requests that were pushed
+        requirePushedAuthorizationRequests: fapiProfile === '2.0',
       },
       clientCredentials: {
         enabled: true,
@@ -582,12 +662,20 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
     },
   }
 
+  // assigned apart because the typings tie the attestation feature to a DPoP nonce secret. Attestation challenges
+  // and DPoP nonces go through the same challenge endpoint, so DPoP needs one too.
   if (enableAttestClientAuth) {
-    // assigned apart because the typings tie the feature to a DPoP nonce secret. Attestation challenges and DPoP
-    // nonces go through the same challenge endpoint, so DPoP needs one too.
     Object.assign(configuration.features!, {
       attestClientAuth: attestClientAuthConfiguration(jwks, { attesterJwks, attesterJwksUri }),
-      dPoP: { enabled: true, nonceSecret: attestationSecrets(jwks).nonceSecret },
+    })
+  }
+  if (enableAttestClientAuth || options.dpopNonce) {
+    Object.assign(configuration.features!, {
+      dPoP: {
+        enabled: true,
+        nonceSecret: attestationSecrets(jwks).nonceSecret,
+        ...(options.dpopNonce ? { requireNonce: () => true } : {}),
+      },
     })
   }
 
