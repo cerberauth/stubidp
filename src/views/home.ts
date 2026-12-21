@@ -74,7 +74,7 @@ export function homePage(issuer: string, { telemetry }: PageOptions = {}): strin
       <div class="flex items-center justify-center gap-3 flex-wrap">
         <a href="https://nacho.cerberauth.com/clients/create"
            target="_blank"
-           class="${trackEvent('Create Client', { location: 'hero' })} inline-flex items-center gap-2 bg-primary text-primary-fg font-semibold hover:bg-primary/90 hover:shadow-lg hover:shadow-primary/25 px-6 py-3 rounded-lg transition-all text-sm">
+           class="${trackEvent('Create Client', { location: 'hero' })} inline-flex items-center gap-2 bg-primary text-primary-fg font-semibold hover:bg-primary-container px-6 py-3 rounded-lg transition-all text-sm">
           Create a client →
         </a>
         <a href="${escapeHtml(discoveryUrl)}"
@@ -95,7 +95,7 @@ export function homePage(issuer: string, { telemetry }: PageOptions = {}): strin
         </p>
         <a href="https://nacho.cerberauth.com/clients/create"
            target="_blank"
-           class="${trackEvent('Create Client', { location: 'banner' })} inline-flex items-center gap-2 bg-primary text-primary-fg font-semibold hover:bg-primary/90 hover:shadow-lg hover:shadow-primary/25 px-8 py-3.5 rounded-xl transition-all">
+           class="${trackEvent('Create Client', { location: 'banner' })} inline-flex items-center gap-2 bg-primary text-primary-fg font-semibold hover:bg-primary-container px-8 py-3.5 rounded-xl transition-all">
           Create a client at nacho.cerberauth.com →
         </a>
       </div>

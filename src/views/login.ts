@@ -56,7 +56,7 @@ export function loginPage(opts: { uid: string; clientId: string; basePath?: stri
 
             <button
               type="submit"
-              class="w-full bg-primary text-primary-fg font-semibold hover:bg-primary/90 hover:shadow-lg hover:shadow-primary/25 py-3 rounded-lg transition-all text-sm mt-2"
+              class="w-full bg-primary text-primary-fg font-semibold hover:bg-primary-container py-3 rounded-lg transition-all text-sm mt-2"
             >
               Sign in
             </button>

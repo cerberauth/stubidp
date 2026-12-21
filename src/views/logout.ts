@@ -21,7 +21,7 @@ export function logoutPage(opts: { clientId?: string; form: string } & PageOptio
               form="op.logoutForm"
               name="logout"
               value="yes"
-              class="${trackEvent('Logout Confirm')} w-full bg-primary text-primary-fg font-semibold hover:bg-primary/90 hover:shadow-lg hover:shadow-primary/25 py-3 rounded-lg transition-all text-sm"
+              class="${trackEvent('Logout Confirm')} w-full bg-primary text-primary-fg font-semibold hover:bg-primary-container py-3 rounded-lg transition-all text-sm"
             >
               Yes, sign me out
             </button>
