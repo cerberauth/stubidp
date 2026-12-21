@@ -100,7 +100,7 @@ export function consentPage(opts: ConsentPageOptions): string {
             <form action="${escapeHtml(basePath)}/${escapeHtml(uid)}/confirm" method="POST" class="${trackEvent('Consent Allow')}">
               <button
                 type="submit"
-                class="w-full bg-primary text-primary-fg font-semibold hover:bg-primary/90 hover:shadow-lg hover:shadow-primary/25 py-3 rounded-lg transition-all text-sm"
+                class="w-full bg-primary text-primary-fg font-semibold hover:bg-primary-container py-3 rounded-lg transition-all text-sm"
               >
                 Allow access
               </button>

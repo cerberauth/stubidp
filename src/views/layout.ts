@@ -54,6 +54,9 @@ export function layout(title: string, body: string, head = '', { telemetry = fal
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${escapeHtml(title)} — StubIdP</title>
   ${head || '<meta name="robots" content="noindex, nofollow" />'}
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="icon" type="image/x-icon" sizes="48x48" href="/favicon.ico" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
   <link rel="stylesheet" href="/output.css" />${telemetry ? `\n  <script type="module" src="${TELEMETRY_SCRIPT_PATH}"></script>` : ''}
 </head>
 <body class="min-h-screen flex flex-col antialiased">
