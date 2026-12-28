@@ -154,7 +154,7 @@ export function serviceSettings(
     'security-headers': onOff(options.securityHeaders),
     'rate-limit': onOff(options.rateLimit !== undefined && !options.rateLimit.disabled),
     'backchannel-logout': onOff(options.backchannelLogoutUri !== undefined),
-    cimd: onOff(options.enableCimd),
+    cimd: onOff(options.enableCimd ?? (options.cimdClients?.length ?? 0) > 0),
     jar: onOff(options.enableJar),
     jarm: onOff(options.enableJarm),
     'attest-client-auth': onOff(

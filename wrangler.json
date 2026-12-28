@@ -49,7 +49,8 @@
     "STUBIDP_HTTPS_REDIRECT": "true",
     "STUBIDP_ISSUER": "https://stubidp.cerberauth.com",
     "STUBIDP_LOG_LEVEL": "warn",
-    "STUBIDP_ENABLE_REGISTRATION": "true"
+    "STUBIDP_ENABLE_REGISTRATION": "true",
+    "STUBIDP_CIMD_CLIENTS": "antigravity,chatgpt,claude,claude-code,codex,cursor,goose,vscode,zed"
   },
   "d1_databases": [
     {

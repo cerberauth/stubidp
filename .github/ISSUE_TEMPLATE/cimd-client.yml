@@ -1,0 +1,63 @@
+name: Add a CIMD client
+description: Ask for a client to be trusted by name (--cimd-clients) and on stubidp.cerberauth.com
+title: 'Add CIMD client: '
+labels: ['enhancement']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        StubIdP can trust the [Client ID Metadata Document](https://github.com/cerberauth/stubidp#client-id-metadata-documents-cimd)
+        of well-known clients by name. Use this form to ask for one that is missing.
+
+        To try a client right away, no change is needed: run StubIdP with
+        `--enable-cimd --cimd-trusted-origins <client_id URL>`.
+  - type: input
+    id: client
+    attributes:
+      label: Client
+      description: Name of the application, and who publishes it.
+      placeholder: Acme Agent, by Acme Inc.
+    validations:
+      required: true
+  - type: input
+    id: client-id
+    attributes:
+      label: client_id URL
+      description: >-
+        The HTTPS URL of the metadata document. It must answer `200` with JSON, without a redirect or a bot challenge,
+        and its `client_id` must be this exact URL.
+      placeholder: https://acme.example/oauth/client-metadata.json
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source
+      description: >-
+        A link showing that the publisher of the client uses this URL: its documentation or its source code.
+    validations:
+      required: true
+  - type: textarea
+    id: document
+    attributes:
+      label: Metadata document
+      description: Output of `curl -i <client_id URL>`.
+      render: http
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Anything that did not work when trying it with `--cimd-trusted-origins`, such as the error returned.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: >-
+            The client authenticates without a shared secret (`token_endpoint_auth_method` is `none` or
+            `private_key_jwt`).
+          required: true
+        - label: The client is publicly available, not an internal or private application.
+          required: true
