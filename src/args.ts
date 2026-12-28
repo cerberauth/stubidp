@@ -1,5 +1,6 @@
 import yargs from 'yargs'
 import { hideBin } from 'yargs/helpers'
+import { CIMD_CLIENT_NAMES } from './cimd-clients.js'
 
 const parser = yargs(hideBin(process.argv))
   .options({
@@ -189,7 +190,7 @@ const parser = yargs(hideBin(process.argv))
       demandOption: false,
       env: 'STUBIDP_ENABLE_CIMD',
       description:
-        'Enable OAuth Client ID Metadata Document support (draft-02) — client_id is a URL pointing to a JSON metadata document [env: STUBIDP_ENABLE_CIMD]',
+        'Enable OAuth Client ID Metadata Document support (draft-03) — client_id is a URL pointing to a JSON metadata document [env: STUBIDP_ENABLE_CIMD]',
     },
     'cimd-trusted-origins': {
       type: 'string',
@@ -197,6 +198,12 @@ const parser = yargs(hideBin(process.argv))
       env: 'STUBIDP_CIMD_TRUSTED_ORIGINS',
       description:
         'Comma-separated list of trusted origins for client_id metadata documents — a value ending in "/" matches as a URL prefix, otherwise it must match the client_id exactly (default: https://cimd.cerberauth.com/t/) [env: STUBIDP_CIMD_TRUSTED_ORIGINS]',
+    },
+    'cimd-clients': {
+      type: 'string',
+      demandOption: false,
+      env: 'STUBIDP_CIMD_CLIENTS',
+      description: `Comma-separated well-known clients to trust the metadata documents of: ${CIMD_CLIENT_NAMES.join(', ')}. Enables CIMD [env: STUBIDP_CIMD_CLIENTS]`,
     },
     'enable-jwt-introspection': {
       type: 'boolean',

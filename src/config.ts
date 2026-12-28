@@ -116,6 +116,7 @@ export function resolveConfig(env: ConfigEnv): AppOptions {
     disableTelemetry: bool(env, 'STUBIDP_DISABLE_TELEMETRY'),
     enableCimd: bool(env, 'STUBIDP_ENABLE_CIMD'),
     cimdTrustedOrigins: list(env, 'STUBIDP_CIMD_TRUSTED_ORIGINS'),
+    cimdClients: list(env, 'STUBIDP_CIMD_CLIENTS'),
     enableJwtIntrospection: bool(env, 'STUBIDP_ENABLE_JWT_INTROSPECTION'),
     introspectionSignedResponseAlg: str(env, 'STUBIDP_INTROSPECTION_SIGNED_RESPONSE_ALG') as
       SigningAlgorithmWithNone | undefined,

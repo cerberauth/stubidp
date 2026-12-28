@@ -115,9 +115,12 @@ const enableRegistration = config.enableRegistration ?? false
 const initialAccessToken = config.initialAccessToken
 const redirectUri = config.redirectUri ?? preset?.defaultRedirectUri
 
-if (!redirectUri && !enableRegistration) {
+// CIMD clients bring their own redirect URIs, so there is no need for a static client
+const enableCimd = config.enableCimd ?? (config.cimdClients?.length ?? 0) > 0
+
+if (!redirectUri && !enableRegistration && !enableCimd) {
   await fail(
-    '--redirect-uri is required when not using a preset or --enable-registration (or set STUBIDP_REDIRECT_URI)',
+    '--redirect-uri is required when not using a preset, --enable-registration, --enable-cimd or --cimd-clients (or set STUBIDP_REDIRECT_URI)',
   )
 }
 

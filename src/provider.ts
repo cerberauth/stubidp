@@ -8,6 +8,7 @@ import {
   oidcProviderProfile,
   type FapiProfile,
 } from './fapi.js'
+import { resolveCimdClients } from './cimd-clients.js'
 import { isEmail, isPhone } from './hint.js'
 import { DEFAULT_MTLS_CERT_HEADER, certificateSubjectMatches, parseClientCertificate } from './mtls.js'
 import {
@@ -84,6 +85,8 @@ export interface ProviderOptions {
   interactionPath?: string
   enableCimd?: boolean
   cimdTrustedOrigins?: string[]
+  /** Names of well-known clients whose metadata documents are trusted. Enables CIMD. See src/cimd-clients.ts. */
+  cimdClients?: string[]
   enableJwtIntrospection?: boolean
   introspectionSignedResponseAlg?: SigningAlgorithmWithNone
   enableJwtUserinfo?: boolean
@@ -342,8 +345,16 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
 
   const enableJwtIntrospection = options.enableJwtIntrospection ?? false
   const enableJwtUserinfo = options.enableJwtUserinfo ?? false
-  const enableCimd = options.enableCimd ?? false
-  const cimdTrustedOrigins = options.cimdTrustedOrigins ?? DEFAULT_CIMD_TRUSTED_ORIGINS
+  const cimdClients = resolveCimdClients(options.cimdClients ?? [])
+  const enableCimd = options.enableCimd ?? cimdClients.length > 0
+  // naming clients trusts those only, not the default origin on top of them
+  const cimdTrustedOrigins = [
+    ...(options.cimdTrustedOrigins ?? (cimdClients.length > 0 ? [] : DEFAULT_CIMD_TRUSTED_ORIGINS)),
+    ...cimdClients.map((client) => client.clientId),
+  ]
+  const nativeLoopbackClientIds = new Set(
+    cimdClients.filter((client) => client.nativeLoopback).map((client) => client.clientId),
+  )
 
   const accessTokenTtl = resolveTtl('STUBIDP_ACCESS_TOKEN_TTL', options.accessTokenTtl, DEFAULT_ACCESS_TOKEN_TTL)
   const idTokenTtl = resolveTtl('STUBIDP_ID_TOKEN_TTL', options.idTokenTtl, DEFAULT_ID_TOKEN_TTL)
@@ -608,11 +619,16 @@ export async function createProvider(options: ProviderOptions): Promise<Provider
       clientIdMetadataDocument: enableCimd
         ? {
             enabled: true,
-            ack: 'draft-02',
+            ack: 'draft-03',
             async allowFetch(_ctx, clientId) {
               return cimdTrustedOrigins.some((origin) =>
                 origin.endsWith('/') ? clientId.startsWith(origin) : clientId === origin,
               )
+            },
+            async allowClient(_ctx, client) {
+              // the port of a loopback redirect URI is only ignored for native clients
+              if (nativeLoopbackClientIds.has(client.clientId)) Object.assign(client, { applicationType: 'native' })
+              return true
             },
           }
         : { enabled: false },

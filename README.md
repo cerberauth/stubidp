@@ -114,8 +114,9 @@ All CLI flags can be set via environment variables instead:
 | `STUBIDP_ID_TOKEN_INCLUDES_USERINFO_CLAIMS` | `false`                           | Include email/profile/etc. claims directly in the ID token instead of requiring a `/me` call                         |
 | `STUBIDP_INTERACTION_PATH`                  | `/interaction`                    | Base path for the login/consent UI (equivalent to `--interaction-path`)                                              |
 | `STUBIDP_DISABLE_TELEMETRY`                 | `false`                           | Set to `true` to disable telemetry (equivalent to `--disable-telemetry`)                                             |
-| `STUBIDP_ENABLE_CIMD`                       | `false`                           | Enable OAuth Client ID Metadata Document support (draft-02)                                                          |
+| `STUBIDP_ENABLE_CIMD`                       | `false`                           | Enable OAuth Client ID Metadata Document support (draft-03)                                                          |
 | `STUBIDP_CIMD_TRUSTED_ORIGINS`              | `https://cimd.cerberauth.com/t/`  | Comma-separated trusted origins (prefix if ending in `/`, else exact match) for `client_id` metadata documents       |
+| `STUBIDP_CIMD_CLIENTS`                      | -                                 | Comma-separated well-known clients to trust, e.g. `claude,codex` (enables CIMD)                                      |
 | `STUBIDP_ENABLE_JWT_INTROSPECTION`          | `false`                           | Enable JWT Response for OAuth Token Introspection (RFC 9701)                                                         |
 | `STUBIDP_INTROSPECTION_SIGNED_RESPONSE_ALG` | -                                 | Signing algorithm (e.g. `RS256`) for JWT introspection responses on the static client                                |
 | `STUBIDP_ENABLE_JWT_USERINFO`               | `false`                           | Enable JWT UserInfo responses (OIDC Core 5.3.2)                                                                      |
@@ -202,7 +203,7 @@ curl -X DELETE http://localhost:8484/reg/<client_id> \
 
 ## Client ID Metadata Documents (CIMD)
 
-StubIdP supports the [OAuth Client ID Metadata Document](https://www.ietf.org/archive/id/draft-ietf-oauth-client-id-metadata-document-02.html)
+StubIdP supports the [OAuth Client ID Metadata Document](https://www.ietf.org/archive/id/draft-ietf-oauth-client-id-metadata-document-03.html)
 draft — instead of pre-registering a client, the `client_id` sent in the authorization/token requests is itself an
 HTTPS URL that resolves to a JSON document describing the client (`redirect_uris`, `client_name`, etc.), fetched by
 StubIdP at request time.
@@ -216,6 +217,37 @@ npx @cerberauth/stubidp --enable-cimd --redirect-uri http://localhost:3000/callb
 By default only metadata documents served under `https://cimd.cerberauth.com/t/*` are accepted, so a request using
 a `client_id` outside that prefix is rejected. Use [nacho](https://nacho.cerberauth.com) to publish a CIMD document
 at that path.
+
+### Trust well-known LLM and agent clients
+
+Pass `--cimd-clients` (or `STUBIDP_CIMD_CLIENTS`) with the names of the clients that should be able to sign in. It
+enables CIMD, so `--enable-cimd` is not needed:
+
+```bash
+npx @cerberauth/stubidp --cimd-clients claude,claude-code,codex
+```
+
+| Name          | Client                | `client_id`                                             |
+| ------------- | --------------------- | ------------------------------------------------------- |
+| `antigravity` | Google Antigravity    | `https://antigravity.google/oauth/client-metadata.json` |
+| `chatgpt`     | ChatGPT               | `https://chatgpt.com/oauth/client.json`                 |
+| `claude`      | Claude (web, desktop) | `https://claude.ai/oauth/mcp-oauth-client-metadata`     |
+| `claude-code` | Claude Code           | `https://claude.ai/oauth/claude-code-client-metadata`   |
+| `codex`       | OpenAI Codex          | `https://chatgpt.com/oauth/codex/client.json`           |
+| `cursor`      | Cursor                | `https://cursor.com/oauth/mcp-client.json`              |
+| `goose`       | goose                 | `https://goose-docs.ai/oauth/client-metadata.json`      |
+| `vscode`      | Visual Studio Code    | `https://vscode.dev/oauth/client-metadata.json`         |
+| `zed`         | Zed                   | `https://zed.dev/oauth/client-metadata.json`            |
+
+All of them are enabled on `stubidp.cerberauth.com`. To ask for another client,
+[open a request](https://github.com/cerberauth/stubidp/issues/new?template=cimd-client.yml).
+
+StubIdP fetches each document from its publisher when the client signs in, so it needs outbound HTTPS access. Only the
+listed clients are trusted: the default `https://cimd.cerberauth.com/t/` prefix is dropped unless you also list it in
+`--cimd-trusted-origins`, whose entries are trusted in addition to the named clients.
+
+`goose` and `zed` register loopback redirect URIs without a port and do not declare themselves native applications, so
+StubIdP treats them as such to accept the port they listen on.
 
 ### Allow other document sources
 
